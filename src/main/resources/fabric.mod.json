@@ -19,8 +19,8 @@
     "minecraft": "26.3",
     "java": ">=25",
     "fabric-api": ">=0.160.5+26.3",
-    "cheesefries_core": "=${version}",
-    "cheesefries_worldgen": "=${version}"
+    "cheesefries_core": "=${core_version}",
+    "cheesefries_worldgen": ">=${worldgen_version} <=0.1.1"
   },
   "contact": {
     "homepage": "https://github.com/ryanhassell/cheesefries-biomes",
