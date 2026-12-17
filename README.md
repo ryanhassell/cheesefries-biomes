@@ -22,7 +22,7 @@ Generation 238 worlds can continue with the same selection of mods. Replace all 
 
 Download [`cheesefries-biomes-0.2.3.jar`](https://github.com/ryanhassell/cheesefries-biomes/releases/download/v0.2.3/cheesefries-biomes-0.2.3.jar) and place it in the instance’s `mods` folder. Remove the previous jar and any old combined Realistic Worldgen jar.
 
-Requires [Core 0.2.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.2.1) and [World Generator 0.3.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.3.0). [Mobs 0.13.3](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.13.3) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
+Requires [Core 0.2.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.2.1) and [World Generator 0.3.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.3.0). [Mobs 0.14.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.14.0) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
 
 Open **Create New World → World** and choose a Planet type. Medium is the default. For a dedicated server use a fresh level name and set `level-type=realistic_worldgen:small` in `server.properties`. The other supported suffixes are `medium`, `large` and `very_large`.
 
@@ -38,6 +38,6 @@ Gradle fetches the matching Cheesefries dependencies from their GitHub releases.
 
 ## Related mods
 
-[Core 0.2.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.2.1) · [World Generator 0.3.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.3.0) · [Mobs 0.13.3](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.13.3)
+[Core 0.2.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.2.1) · [World Generator 0.3.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.3.0) · [Mobs 0.14.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.14.0)
 
 Released under the [MIT license](LICENSE).
