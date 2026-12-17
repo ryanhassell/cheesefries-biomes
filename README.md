@@ -4,6 +4,10 @@ Explore 70 custom biomes on finite planets. Follow blackwater rivers into wetlan
 
 The included planet presets enable the custom palette automatically. Add Mobs to enable habitat-specific animal spawns. With Biomes alone on the base pair, the custom biomes keep their vanilla spawn entries.
 
+## World Generator compatibility in 0.2.3
+
+Use this build with World Generator 0.3.0 to hear the new storm and volcano sounds in the custom biomes. All 70 biomes keep their existing placement and spawn rules.
+
 ## Planet loading in 0.2.2
 
 This build pairs all 70 custom biomes with the oasis loading fix in Core 0.2.1 and World Generator 0.2.2. Biome placement and spawn rules are unchanged.
@@ -12,13 +16,13 @@ This build pairs all 70 custom biomes with the oasis loading fix in Core 0.2.1 a
 
 This build pairs the 70 custom biomes with World Generator 0.2.1. Biome placement and terrain generation are unchanged. Mobs adds the lion family.
 
-## Install 0.2.2
+## Install 0.2.3
 
 Generation 238 worlds can continue with the same selection of mods. Replace all installed Cheesefries jars together on the client and server. Keep a separate installation with the original versions for generation 237 worlds.
 
-Download [`cheesefries-biomes-0.2.2.jar`](https://github.com/ryanhassell/cheesefries-biomes/releases/download/v0.2.2/cheesefries-biomes-0.2.2.jar) and place it in the instance’s `mods` folder. Remove the previous jar and any old combined Realistic Worldgen jar.
+Download [`cheesefries-biomes-0.2.3.jar`](https://github.com/ryanhassell/cheesefries-biomes/releases/download/v0.2.3/cheesefries-biomes-0.2.3.jar) and place it in the instance’s `mods` folder. Remove the previous jar and any old combined Realistic Worldgen jar.
 
-Requires [Core 0.2.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.2.1) and [World Generator 0.2.2](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.2.2). [Mobs 0.12.2](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.12.2) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
+Requires [Core 0.2.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.2.1) and [World Generator 0.3.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.3.0). [Mobs 0.13.3](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.13.3) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
 
 Open **Create New World → World** and choose a Planet type. Medium is the default. For a dedicated server use a fresh level name and set `level-type=realistic_worldgen:small` in `server.properties`. The other supported suffixes are `medium`, `large` and `very_large`.
 
@@ -34,6 +38,6 @@ Gradle fetches the matching Cheesefries dependencies from their GitHub releases.
 
 ## Related mods
 
-[Core 0.2.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.2.1) · [World Generator 0.2.2](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.2.2) · [Mobs 0.12.2](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.12.2)
+[Core 0.2.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.2.1) · [World Generator 0.3.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.3.0) · [Mobs 0.13.3](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.13.3)
 
 Released under the [MIT license](LICENSE).
