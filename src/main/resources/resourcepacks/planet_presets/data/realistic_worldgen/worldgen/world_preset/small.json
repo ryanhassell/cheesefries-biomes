@@ -1,0 +1,119 @@
+{
+  "dimensions": {
+    "minecraft:the_nether": {
+      "type": "minecraft:the_nether",
+      "generator": {
+        "type": "minecraft:noise",
+        "settings": "minecraft:nether",
+        "biome_source": {
+          "type": "minecraft:multi_noise",
+          "preset": "minecraft:nether"
+        }
+      }
+    },
+    "minecraft:overworld": {
+      "type": "realistic_worldgen:planet",
+      "generator": {
+        "settings": "minecraft:overworld",
+        "type": "realistic_worldgen:planet",
+        "sub_biomes": true,
+        "rock_strata": true,
+        "glow_cave_details": true,
+        "planet": {
+          "side": 16384,
+          "sea_level": 63,
+          "relief": 1.0,
+          "topology": "BOUNDED",
+          "erosion": 0.45,
+          "resolution": 256,
+          "ocean_fraction": 0.7,
+          "latitude": true,
+          "plates": 32
+        },
+        "biome_source": {
+          "preset": "minecraft:overworld",
+          "glow_caves": "realistic_worldgen:luminescent_caves",
+          "deep_cave_lake": "realistic_worldgen:deep_cave_lake",
+          "glowworm_lake": "realistic_worldgen:glowworm_lake",
+          "cascade_gorge": "realistic_worldgen:cascade_gorge",
+          "subterranean_delta": "realistic_worldgen:subterranean_delta",
+          "volcanic_depths": "realistic_worldgen:volcanic_depths",
+          "salt_flats": "realistic_worldgen:salt_flats",
+          "soda_lakes": "realistic_worldgen:soda_lakes",
+          "natron_lakes": "realistic_worldgen:natron_lakes",
+          "sulfur_flats": "realistic_worldgen:sulfur_flats",
+          "sabkha": "realistic_worldgen:sabkha",
+          "blue_holes": "realistic_worldgen:blue_hole",
+          "travertine_terraces": "realistic_worldgen:travertine_terraces",
+          "hot_springs": "realistic_worldgen:hot_springs",
+          "stone_forests": "realistic_worldgen:stone_forest",
+          "fairy_chimneys": "realistic_worldgen:fairy_chimneys",
+          "patterned_ground": "realistic_worldgen:patterned_ground",
+          "mud_volcanoes": "realistic_worldgen:mud_volcanoes",
+          "crystal_caves": "realistic_worldgen:crystal_caves",
+          "mercury_caves": "realistic_worldgen:mercury_caves",
+          "ice_caves": "realistic_worldgen:ice_caves",
+          "lava_tubes": "realistic_worldgen:lava_tubes",
+          "bioluminescent_bays": "realistic_worldgen:bioluminescent_bay",
+          "hydrothermal_vents": "realistic_worldgen:hydrothermal_vents",
+          "kelp_forests": "realistic_worldgen:kelp_forest",
+          "brine_pools": "realistic_worldgen:brine_pool",
+          "salt_caves": "realistic_worldgen:salt_caves",
+          "rainbow_mountains": "realistic_worldgen:rainbow_mountains",
+          "obsidian_flows": "realistic_worldgen:obsidian_flow",
+          "paramo": "realistic_worldgen:paramo",
+          "peat_bogs": "realistic_worldgen:peat_bog",
+          "tiankeng": "realistic_worldgen:tiankeng",
+          "geyser_basins": "realistic_worldgen:geyser_basins",
+          "anchialine_caves": "realistic_worldgen:anchialine_cave",
+          "glaciers": "realistic_worldgen:glacier",
+          "limnic_gas": "realistic_worldgen:limnic_gas",
+          "gypsum_dunes": "realistic_worldgen:gypsum_dunes",
+          "salar": "realistic_worldgen:salar",
+          "slot_canyon": "realistic_worldgen:slot_canyon",
+          "yardangs": "realistic_worldgen:yardangs",
+          "hyperarid_desert": "realistic_worldgen:hyperarid_desert",
+          "oasis": "realistic_worldgen:oasis",
+          "lomas": "realistic_worldgen:lomas",
+          "tepui_summit": "realistic_worldgen:tepui_summit",
+          "tepui_wall": "realistic_worldgen:tepui_wall",
+          "tepui_talus": "realistic_worldgen:tepui_talus",
+          "tower_karst": "realistic_worldgen:tower_karst",
+          "drowned_tower_karst": "realistic_worldgen:drowned_tower_karst",
+          "fynbos": "realistic_worldgen:fynbos",
+          "subterranean_river": "realistic_worldgen:subterranean_river",
+          "thermokarst": "realistic_worldgen:thermokarst",
+          "prairie_potholes": "realistic_worldgen:prairie_potholes",
+          "volcano": "realistic_worldgen:volcano",
+          "caldera": "realistic_worldgen:caldera",
+          "crater_lake": "realistic_worldgen:crater_lake",
+          "ice_shelves": "realistic_worldgen:ice_shelf",
+          "glacial_flour_lakes": "realistic_worldgen:glacial_flour_lakes",
+          "block_field": "realistic_worldgen:block_field",
+          "stony_desert": "realistic_worldgen:stony_desert",
+          "dry_valleys": "realistic_worldgen:dry_valleys",
+          "gale_steppe": "realistic_worldgen:gale_steppe",
+          "malpais": "realistic_worldgen:malpais",
+          "inland_delta": "realistic_worldgen:inland_delta",
+          "heather_moor": "realistic_worldgen:heather_moor",
+          "bubble_lakes": "realistic_worldgen:bubble_lakes",
+          "muddy_river": "realistic_worldgen:muddy_river",
+          "clear_river": "realistic_worldgen:clear_river",
+          "blackwater_river": "realistic_worldgen:blackwater_river",
+          "meltwater_river": "realistic_worldgen:meltwater_river",
+          "tufa_river": "realistic_worldgen:tufa_river"
+        }
+      }
+    },
+    "minecraft:the_end": {
+      "type": "minecraft:the_end",
+      "generator": {
+        "type": "minecraft:noise",
+        "settings": "minecraft:end",
+        "biome_source": {
+          "type": "minecraft:the_end"
+        }
+      }
+    }
+  }
+}

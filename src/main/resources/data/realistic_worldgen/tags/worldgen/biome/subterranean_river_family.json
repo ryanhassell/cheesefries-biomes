@@ -1,0 +1,11 @@
+{
+  "values": [
+    "realistic_worldgen:subterranean_river",
+    "realistic_worldgen:luminescent_caves",
+    "realistic_worldgen:deep_cave_lake",
+    "realistic_worldgen:glowworm_lake",
+    "realistic_worldgen:cascade_gorge",
+    "realistic_worldgen:subterranean_delta"
+  ],
+  "replace": false
+}

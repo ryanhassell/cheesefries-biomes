@@ -1,0 +1,71 @@
+{
+  "attributes": {
+    "minecraft:audio/ambient_sounds": {
+      "loop": "realistic_worldgen:ambient.salar.loop"
+    },
+    "minecraft:audio/background_music": {
+      "default": {
+        "max_delay": 24000,
+        "min_delay": 12000,
+        "sound": "minecraft:music.overworld.desert"
+      }
+    },
+    "minecraft:gameplay/increased_fire_burnout": true,
+    "minecraft:gameplay/natural_mob_spawns": {
+      "argument": {
+        "spawn_costs": {},
+        "spawns_by_category": {
+          "ambient": [],
+          "axolotls": [],
+          "creature": [],
+          "misc": [],
+          "monster": [
+            {
+              "type": "minecraft:husk",
+              "count": 4,
+              "weight": 80
+            },
+            {
+              "type": "minecraft:skeleton",
+              "count": 4,
+              "weight": 20
+            }
+          ],
+          "underground_water_creature": [],
+          "water_ambient": [],
+          "water_creature": []
+        }
+      },
+      "modifier": "overlay"
+    },
+    "minecraft:visual/ambient_particles": [],
+    "minecraft:visual/sky_color": "#b6c6dc",
+    "minecraft:visual/water_fog_color": "#c9d3d8"
+  },
+  "carvers": [],
+  "downfall": 0.0,
+  "effects": {
+    "foliage_color": "#c8c4ae",
+    "grass_color": "#cdc9b2",
+    "water_color": "#cfe0ea",
+    "water_fog_color": "#c9d3d8"
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [
+      "minecraft:monster_room",
+      "minecraft:monster_room_deep"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+  ],
+  "has_precipitation": false,
+  "temperature": 1.6
+}
