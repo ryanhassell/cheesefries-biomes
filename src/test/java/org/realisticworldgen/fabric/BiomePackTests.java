@@ -41,6 +41,40 @@ class BiomePackTests {
         }
     }
 
+    @Test void everySizeMapsTheSameBiomeSlotsAndCoversTheInstalledSet() throws IOException {
+        Path presets = ROOT.resolve("resourcepacks/planet_presets/data/realistic_worldgen/worldgen/world_preset");
+        JsonObject expected = null;
+        for (String name : Set.of("small", "medium", "large", "very_large")) {
+            var source = read(presets.resolve(name + ".json")).getAsJsonObject("dimensions")
+                    .getAsJsonObject("minecraft:overworld").getAsJsonObject("generator").getAsJsonObject("biome_source");
+            if (expected == null) expected = source;
+            assertEquals(expected, source, name);
+            var references = source.entrySet().stream().filter(e -> e.getValue().isJsonPrimitive())
+                    .map(e -> e.getValue().getAsString()).collect(Collectors.toSet());
+            try (var entries = Files.list(ROOT.resolve(BIOMES))) {
+                for (var path : entries.toList()) {
+                    String id = "realistic_worldgen:" + path.getFileName().toString().replace(".json", "");
+                    assertTrue(references.contains(id), name + " missing " + id);
+                }
+            }
+        }
+    }
+
+    @Test void enablingMobsOnlyChangesSpawnRules() throws IOException {
+        Path custom = ROOT.resolve("resourcepacks/animal_spawns").resolve(BIOMES);
+        try (var entries = Files.list(custom)) {
+            for (var path : entries.toList()) {
+                var original = read(ROOT.resolve(BIOMES).resolve(path.getFileName()));
+                var overlay = read(path);
+                String rule = "minecraft:gameplay/natural_mob_spawns";
+                original.getAsJsonObject("attributes").remove(rule);
+                var spawns = overlay.getAsJsonObject("attributes").remove(rule);
+                assertTrue(spawns.toString().contains("realistic_worldgen:"), path.toString());
+                assertEquals(original, overlay, path.toString());
+            }
+        }
+    }
+
     @Test void customAnimalSpawnsStayInTheOptionalPack() throws IOException {
         Path custom = ROOT.resolve("resourcepacks/animal_spawns").resolve(BIOMES);
         assertTrue(read(custom.resolve("kelp_forest.json")).toString().contains("realistic_worldgen:sea_otter"));
