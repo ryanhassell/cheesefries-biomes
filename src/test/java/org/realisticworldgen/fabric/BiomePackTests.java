@@ -25,11 +25,15 @@ class BiomePackTests {
                     entries.map(p -> p.getFileName().toString()).collect(Collectors.toSet()));
         }
         try (var entries = Files.list(ROOT.resolve(BIOMES))) {
-            assertEquals(70, entries.filter(p -> p.toString().endsWith(".json")).count());
+            assertEquals(69, entries.filter(p -> p.toString().endsWith(".json")).count());
         }
+        assertFalse(Files.exists(ROOT.resolve(BIOMES).resolve("ice_caves.json")));
+        assertFalse(read(ROOT.resolve("data/minecraft/tags/worldgen/biome/is_overworld.json"))
+                .toString().contains("realistic_worldgen:ice_caves"));
         for (String name : Set.of("small", "medium", "large", "very_large")) {
             var source = read(presets.resolve(name + ".json")).getAsJsonObject("dimensions")
                     .getAsJsonObject("minecraft:overworld").getAsJsonObject("generator").getAsJsonObject("biome_source");
+            assertFalse(source.has("ice_caves"), name);
             assertTrue(source.toString().contains("realistic_worldgen:kelp_forest"));
             for (var field : source.entrySet()) {
                 if (!field.getValue().isJsonPrimitive()) continue;

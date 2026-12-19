@@ -52,7 +52,6 @@
           "mud_volcanoes": "realistic_worldgen:mud_volcanoes",
           "crystal_caves": "realistic_worldgen:crystal_caves",
           "mercury_caves": "realistic_worldgen:mercury_caves",
-          "ice_caves": "realistic_worldgen:ice_caves",
           "lava_tubes": "realistic_worldgen:lava_tubes",
           "bioluminescent_bays": "realistic_worldgen:bioluminescent_bay",
           "hydrothermal_vents": "realistic_worldgen:hydrothermal_vents",
