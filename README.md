@@ -1,8 +1,14 @@
 # Cheesefries' Biomes
 
-Explore 70 custom biomes on finite planets. Follow blackwater rivers into wetlands, look for kelp forests along cold coasts, or descend into crystal caves and underground lakes.
+Explore 69 custom biomes on finite planets. Follow blackwater rivers into wetlands, look for kelp forests along cold coasts, or descend into crystal caves and underground lakes.
 
 The included planet presets enable the custom palette automatically. Add Mobs to enable habitat-specific animal spawns. With Biomes alone on the base pair, the custom biomes keep their vanilla spawn entries.
+
+## Retiring the Ice Caves biome in 0.5.0
+
+All four planet sizes now use 69 custom biomes. Ice Caves has been removed from the presets and Overworld biome list. The other 69 definitions are unchanged. Glaciers and ice shelves remain.
+
+**Start a new generation 243 planet.** This set still targets Minecraft Java 26.3. It removes custom content and does not add the vanilla 26.4 biome. Keep generation 242 worlds on Core 0.12.0 and World Generator 0.13.0, with Biomes 0.4.3 and Mobs 0.56.0 if installed. Keep older worlds on their original versions. Back up saves and use matching client and server versions.
 
 ## Biome support for generation 242 in 0.4.3
 
@@ -107,13 +113,13 @@ This build pairs the 70 custom biomes with World Generator 0.2.1. Biome placemen
 
 </details>
 
-## Install 0.4.3
+## Install 0.5.0
 
-**Start a new generation 242 planet.** Keep generation 241 worlds on Core 0.11.0 and World Generator 0.12.0, with Biomes 0.4.2 and Mobs 0.55.0 if installed. Keep older worlds on their original versions. Back up your worlds and install matching versions on the client and server.
+**Start a new generation 243 planet.** This set still targets Minecraft Java 26.3. It removes custom content and does not add the vanilla 26.4 biome. Keep generation 242 worlds on Core 0.12.0 and World Generator 0.13.0, with Biomes 0.4.3 and Mobs 0.56.0 if installed. Keep older worlds on their original versions. Back up saves and use matching client and server versions.
 
-Download [`cheesefries-biomes-0.4.3.jar`](https://github.com/ryanhassell/cheesefries-biomes/releases/download/v0.4.3/cheesefries-biomes-0.4.3.jar) and place it in the instance’s `mods` folder. Remove the previous jar and any old combined Realistic Worldgen jar.
+Download [`cheesefries-biomes-0.5.0.jar`](https://github.com/ryanhassell/cheesefries-biomes/releases/download/v0.5.0/cheesefries-biomes-0.5.0.jar) and place it in the instance’s `mods` folder. Remove the previous jar and any old combined Realistic Worldgen jar.
 
-Requires [Core 0.12.0](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.12.0) and [World Generator 0.13.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.13.0). [Mobs 0.56.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.56.0) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
+Requires [Core 0.13.0](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.13.0) and [World Generator 0.14.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.14.0). [Mobs 0.57.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.57.0) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
 
 Open **Create New World → World** and choose a Planet type. Medium is the default. For a dedicated server use a fresh level name and set `level-type=realistic_worldgen:small` in `server.properties`. The other supported suffixes are `medium`, `large` and `very_large`.
 
@@ -129,6 +135,6 @@ Gradle fetches the matching Cheesefries dependencies from their GitHub releases.
 
 ## Related mods
 
-[Core 0.12.0](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.12.0) · [World Generator 0.13.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.13.0) · [Mobs 0.56.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.56.0)
+[Core 0.13.0](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.13.0) · [World Generator 0.14.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.14.0) · [Mobs 0.57.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.57.0)
 
 Released under the [MIT license](LICENSE).
