@@ -4,7 +4,16 @@ Explore 70 custom biomes on finite planets. Follow blackwater rivers into wetlan
 
 The included planet presets enable the custom palette automatically. Add Mobs to enable habitat-specific animal spawns. With Biomes alone on the base pair, the custom biomes keep their vanilla spawn entries.
 
-## World loading fix
+## The 70-biome palette for generation 240 in 0.4.0
+
+**Start a new generation 240 planet.** Keep generation 239 saves on Core 0.9.1 and World Generator 0.10.1 with Biomes 0.3.3 and Mobs 0.52.0 if installed. Keep older saves on their original versions.
+
+This compatibility update pairs the existing 70 biomes with the new terrain generator. Warm riverbanks can expose clay. Install Mobs to see wildlife use the new habitats.
+
+<details>
+<summary>Earlier releases and save compatibility</summary>
+
+## Generation 239 world loading fix
 
 When a planet loaded a volcanic crater, terrain workers could wait on one another indefinitely. Core 0.9.1 lets workers finish sampling before they share the result. This applies to crater lakes and lava pools. Terrain generation stays at 239 and existing generation 239 saves are supported.
 
@@ -80,13 +89,15 @@ This build pairs all 70 custom biomes with the oasis loading fix in Core 0.2.1 a
 
 This build pairs the 70 custom biomes with World Generator 0.2.1. Biome placement and terrain generation are unchanged. Mobs adds the lion family.
 
-## Install 0.3.3
+</details>
 
-Existing generation 239 planets are supported. Install matching versions on the client and server. Keep your previous installation for older saves.
+## Install 0.4.0
 
-Download [`cheesefries-biomes-0.3.3.jar`](https://github.com/ryanhassell/cheesefries-biomes/releases/download/v0.3.3/cheesefries-biomes-0.3.3.jar) and place it in the instance’s `mods` folder. Remove the previous jar and any old combined Realistic Worldgen jar.
+**Start a new generation 240 planet.** Keep generation 239 saves on Core 0.9.1 and World Generator 0.10.1 with Biomes 0.3.3 and Mobs 0.52.0 if installed. Keep older saves on their original versions. Install matching versions on the client and server.
 
-Requires [Core 0.9.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.9.1) and [World Generator 0.10.1](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.10.1). [Mobs 0.34.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.34.0) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
+Download [`cheesefries-biomes-0.4.0.jar`](https://github.com/ryanhassell/cheesefries-biomes/releases/download/v0.4.0/cheesefries-biomes-0.4.0.jar) and place it in the instance’s `mods` folder. Remove the previous jar and any old combined Realistic Worldgen jar.
+
+Requires [Core 0.10.0](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.10.0) and [World Generator 0.11.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.11.0). [Mobs 0.53.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.53.0) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
 
 Open **Create New World → World** and choose a Planet type. Medium is the default. For a dedicated server use a fresh level name and set `level-type=realistic_worldgen:small` in `server.properties`. The other supported suffixes are `medium`, `large` and `very_large`.
 
@@ -102,6 +113,6 @@ Gradle fetches the matching Cheesefries dependencies from their GitHub releases.
 
 ## Related mods
 
-[Core 0.9.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.9.1) · [World Generator 0.10.1](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.10.1) · [Mobs 0.34.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.34.0)
+[Core 0.10.0](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.10.0) · [World Generator 0.11.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.11.0) · [Mobs 0.53.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.53.0)
 
 Released under the [MIT license](LICENSE).
