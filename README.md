@@ -4,6 +4,12 @@ Explore 70 custom biomes on finite planets. Follow blackwater rivers into wetlan
 
 The included planet presets enable the custom palette automatically. Add Mobs to enable habitat-specific animal spawns. With Biomes alone on the base pair, the custom biomes keep their vanilla spawn entries.
 
+## Biome compatibility for generation 241 in 0.4.2
+
+The 70-biome palette now works with Core 0.11.0 and World Generator 0.12.0. This update changes the required versions and keeps the existing biome definitions.
+
+**Start a new generation 241 planet.** Keep generation 240 saves on Core 0.10.1 and World Generator 0.11.1, with Biomes 0.4.1 and Mobs 0.54.1 if installed. Keep older worlds on their original versions. Back up your worlds and install matching versions on the client and server.
+
 ## Biome compatibility in 0.4.1
 
 This build requires Core 0.10.1 and World Generator 0.11.1. The 70 biomes and their distribution stay the same. New tests check every planet size against the same biome mapping and verify that installing Mobs changes only spawn rules in the optional biome pack.
@@ -95,13 +101,13 @@ This build pairs the 70 custom biomes with World Generator 0.2.1. Biome placemen
 
 </details>
 
-## Install 0.4.1
+## Install 0.4.2
 
-Back up your world before updating. Generation 240 planets can stay on generation 240. Keep generation 239 worlds on Core 0.9.1 and World Generator 0.10.1 with Biomes 0.3.3 and Mobs 0.52.0 if installed. Keep older worlds on their original versions. Install matching versions on the client and server.
+**Start a new generation 241 planet.** Keep generation 240 saves on Core 0.10.1 and World Generator 0.11.1, with Biomes 0.4.1 and Mobs 0.54.1 if installed. Keep older worlds on their original versions. Back up your worlds and install matching versions on the client and server.
 
-Download [`cheesefries-biomes-0.4.1.jar`](https://github.com/ryanhassell/cheesefries-biomes/releases/download/v0.4.1/cheesefries-biomes-0.4.1.jar) and place it in the instance’s `mods` folder. Remove the previous jar and any old combined Realistic Worldgen jar.
+Download [`cheesefries-biomes-0.4.2.jar`](https://github.com/ryanhassell/cheesefries-biomes/releases/download/v0.4.2/cheesefries-biomes-0.4.2.jar) and place it in the instance’s `mods` folder. Remove the previous jar and any old combined Realistic Worldgen jar.
 
-Requires [Core 0.10.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.10.1) and [World Generator 0.11.1](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.11.1). [Mobs 0.54.1](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.54.1) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
+Requires [Core 0.11.0](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.11.0) and [World Generator 0.12.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.12.0). [Mobs 0.55.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.55.0) is optional. Use Minecraft Java Edition **26.3**, Java **25**, Fabric Loader **0.19.5** and Fabric API **0.160.5+26.3**.
 
 Open **Create New World → World** and choose a Planet type. Medium is the default. For a dedicated server use a fresh level name and set `level-type=realistic_worldgen:small` in `server.properties`. The other supported suffixes are `medium`, `large` and `very_large`.
 
@@ -117,6 +123,6 @@ Gradle fetches the matching Cheesefries dependencies from their GitHub releases.
 
 ## Related mods
 
-[Core 0.10.1](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.10.1) · [World Generator 0.11.1](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.11.1) · [Mobs 0.54.1](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.54.1)
+[Core 0.11.0](https://github.com/ryanhassell/cheesefries-core/releases/tag/v0.11.0) · [World Generator 0.12.0](https://github.com/ryanhassell/cheesefries-worldgen/releases/tag/v0.12.0) · [Mobs 0.55.0](https://github.com/ryanhassell/cheesefries-mobs/releases/tag/v0.55.0)
 
 Released under the [MIT license](LICENSE).
