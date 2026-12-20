@@ -80,7 +80,11 @@ final class BiomeSurvey {
                 // Fabric registers biome loops and the fog and ash particles at runtime.
                 // Keep vanilla particles, including append modifiers and explicit clears.
                 var attributes = data.getAsJsonObject("attributes");
-                attributes.remove("minecraft:audio/ambient_sounds");
+                var sounds = attributes.getAsJsonObject("minecraft:audio/ambient_sounds");
+                if (sounds != null && sounds.has("loop")
+                        && sounds.get("loop").getAsString().startsWith("realistic_worldgen:")) {
+                    attributes.remove("minecraft:audio/ambient_sounds");
+                }
                 var particles = attributes.get("minecraft:visual/ambient_particles");
                 if (particles != null) {
                     var options = particles.isJsonArray() ? particles.getAsJsonArray()

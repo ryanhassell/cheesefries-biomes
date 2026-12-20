@@ -18,14 +18,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.attribute.AmbientSounds;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -268,6 +271,32 @@ class PlanetPresetTests {
         assertEquals(new BlockPos(831, 175, -581), selected.get());
         lookup.raw(interior);
         assertEquals(new BlockPos(832, 175, -580), selected.get());
+    }
+
+    @Test void galeSteppeCarriesSparseStrawAndOccasionalDryGrassRustle() {
+        var steppe = survey.biomes.getValue(Identifier.parse("realistic_worldgen:gale_steppe")).getAttributes();
+        var particles = EnvironmentAttributes.AMBIENT_PARTICLES;
+        var flecks = steppe.applyModifier(particles, List.of());
+        assertEquals(1, flecks.size());
+        var fleck = flecks.getFirst();
+        var straw = assertInstanceOf(ColorParticleOption.class, fleck.particle());
+        assertSame(ParticleTypes.TINTED_LEAVES, straw.getType());
+        assertEquals(0xdc / 255f, straw.getRed(), 0.001f);
+        assertEquals(0xbd / 255f, straw.getGreen(), 0.001f);
+        assertEquals(0x70 / 255f, straw.getBlue(), 0.001f);
+        // ClientLevel tries both radii 667 times per tick. Solid blocks skip the draw.
+        double perSecond = 20 * 2 * 667 * (double) fleck.probability();
+        assertTrue(perSecond > 1 && perSecond < 3, "all-air mean per second " + perSecond);
+
+        var audio = EnvironmentAttributes.AMBIENT_SOUNDS;
+        var sounds = steppe.applyModifier(audio, AmbientSounds.LEGACY_CAVE_SETTINGS);
+        assertEquals(AmbientSounds.LEGACY_CAVE_SETTINGS.mood(), sounds.mood());
+        assertTrue(sounds.loop().isEmpty());
+        assertEquals(1, sounds.additions().size());
+        var rustle = sounds.additions().getFirst();
+        assertSame(SoundEvents.DRY_GRASS, rustle.soundEvent().value());
+        double perMinute = 20 * 60 * rustle.tickChance();
+        assertTrue(perMinute > 0.5 && perMinute <= 1, "mean rustles per minute " + perMinute);
     }
 
     @Test void surveyPreservesVanillaParticleListsAndModifiers() {
