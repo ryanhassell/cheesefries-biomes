@@ -140,7 +140,9 @@
     "water_color": "#3938c9"
   },
   "features": [
-    [],
+    [
+      "realistic_worldgen:patterned_ground_bush"
+    ],
     [],
     [
       "minecraft:amethyst_geode"

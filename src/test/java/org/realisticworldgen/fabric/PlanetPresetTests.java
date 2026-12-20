@@ -283,11 +283,56 @@ class PlanetPresetTests {
         assertEquals(Map.of(first, Blocks.LILY_PAD.defaultBlockState()), edge.placed);
     }
 
+    @Test void tundraBushesStayOnExposedFineSoilWithinPatternedGround() throws IOException {
+        var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                .resolve(PRESETS + "small.json")));
+        var tundra = survey.biomes.get(Identifier.parse("realistic_worldgen:patterned_ground")).orElseThrow();
+        var neighbor = survey.biomes.get(Identifier.parse("realistic_worldgen:thermokarst")).orElseThrow();
+        var origin = SectionPos.of(new ChunkPos(-3, 7), generator.getMinY() >> 4).origin();
+        var features = generator.getBiomeGenerationSettings(tundra).features()
+                .get(GenerationStep.Decoration.RAW_GENERATION.ordinal()).stream()
+                .filter(f -> f.is(Identifier.parse("realistic_worldgen:patterned_ground_bush"))).toList();
+        assertEquals(1, features.size());
+        var bushes = features.getFirst().value();
+        assertTrue(bushes.feature().is(Identifier.parse("minecraft:bush")));
+        var soil = new Surface(Blocks.COARSE_DIRT, 0);
+        soil.place(generator, bushes, origin, tundra);
+        assertEquals(4, soil.placed.size());
+        // Marmots can crop a replaceable plant in a dry cell above solid ground.
+        soil.placed.forEach((pos, shrub) -> {
+            assertTrue(shrub.is(Blocks.BUSH) && shrub.canBeReplaced() && shrub.getFluidState().isEmpty());
+            assertTrue(soil.at(pos.below()).isSolid());
+        });
+        var podzol = new Surface(Blocks.PODZOL, 0);
+        podzol.place(generator, bushes, origin, tundra);
+        assertEquals(soil.placed, podzol.placed);
+        for (var bed : List.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.ICE, Blocks.GRAVEL, Blocks.SNOW_BLOCK)) {
+            var bare = new Surface(bed, 0);
+            bare.place(generator, bushes, origin, tundra);
+            assertTrue(bare.placed.isEmpty(), bed.toString());
+        }
+        var wet = new Surface(Blocks.COARSE_DIRT, 1);
+        wet.place(generator, bushes, origin, tundra);
+        assertTrue(wet.placed.isEmpty());
+        for (var cover : List.of(Blocks.SNOW, Blocks.SHORT_GRASS)) {
+            var covered = new Surface(Blocks.COARSE_DIRT, 0);
+            soil.placed.keySet().forEach(p -> covered.placed.put(p, cover.defaultBlockState()));
+            var before = Map.copyOf(covered.placed);
+            covered.place(generator, bushes, origin, tundra);
+            assertEquals(before, covered.placed);
+        }
+        var inside = soil.placed.keySet().iterator().next();
+        var edge = new Surface(Blocks.COARSE_DIRT, 0);
+        edge.place(generator, bushes, origin, pos -> pos.equals(inside) ? tundra : neighbor);
+        assertEquals(Map.of(inside, Blocks.BUSH.defaultBlockState()), edge.placed);
+    }
+
     @Test void earlySurfaceDetailsKeepTheirOwnBiomesAndSeedIndicesAcrossPresets() throws IOException {
         // Terrain is built before decoration. A new entry in the vegetation step
         // would shift existing feature indices and therefore their random seeds.
         var desert = survey.biomes.get(Identifier.parse("realistic_worldgen:stony_desert")).orElseThrow();
         var oasis = survey.biomes.get(Identifier.parse("realistic_worldgen:oasis")).orElseThrow();
+        var tundra = survey.biomes.get(Identifier.parse("realistic_worldgen:patterned_ground")).orElseThrow();
         int step = GenerationStep.Decoration.RAW_GENERATION.ordinal();
         for (var size : List.of("small", "medium", "large", "very_large")) {
             var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
@@ -296,12 +341,13 @@ class PlanetPresetTests {
             var possible = generator.getBiomeSource().possibleBiomes();
             assertTrue(possible.contains(desert), size);
             assertTrue(possible.contains(oasis), size);
+            assertTrue(possible.contains(tundra), size);
             var order = FeatureSorter.buildFeaturesPerStep(List.copyOf(possible),
                     biome -> generator.getBiomeGenerationSettings(biome).features(), true).get(step);
             for (var biome : possible) {
                 var stages = generator.getBiomeGenerationSettings(biome).features();
                 var entries = stages.size() > step ? stages.get(step).size() : 0;
-                int index = biome == desert ? 0 : biome == oasis ? 1 : -1;
+                int index = biome == desert ? 0 : biome == oasis ? 1 : biome == tundra ? 2 : -1;
                 assertEquals(index < 0 ? 0 : 1, entries, size + " " + biome.unwrapKey());
                 if (index >= 0) assertSame(order.features().get(index), stages.get(step).get(0).value(), size);
             }
