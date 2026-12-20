@@ -1,6 +1,7 @@
 package org.realisticworldgen.fabric;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
@@ -12,6 +13,10 @@ public final class CheesefriesBiomes implements ModInitializer {
 
     @Override public void onInitialize() {
         enable("planet_presets");
+        ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
+            if (generated && level.getChunkSource().getGenerator() instanceof PlanetChunkGenerator generator)
+                MoorBracken.place(generator, chunk, level.getSeed());
+        });
         if (FabricLoader.getInstance().isModLoaded("cheesefries_mobs")) enable("animal_spawns");
     }
 
