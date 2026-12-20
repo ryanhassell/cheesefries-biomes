@@ -43,6 +43,8 @@ import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import org.realisticworldgen.planet.PlanetModel;
 
@@ -80,10 +82,21 @@ final class BiomeSurvey {
                 var id = Identifier.fromNamespaceAndPath("realistic_worldgen",
                         path.getFileName().toString().replace(".json", ""));
                 var data = BiomePackTests.read(path);
-                // These two unrelated attributes reference mod-only sounds and particles.
+                // Fabric registers biome loops and the fog and ash particles at runtime.
+                // Keep vanilla particles, including append modifiers and explicit clears.
                 var attributes = data.getAsJsonObject("attributes");
                 attributes.remove("minecraft:audio/ambient_sounds");
-                attributes.remove("minecraft:visual/ambient_particles");
+                var particles = attributes.get("minecraft:visual/ambient_particles");
+                if (particles != null) {
+                    var options = particles.isJsonArray() ? particles.getAsJsonArray()
+                            : particles.getAsJsonObject().getAsJsonArray("argument");
+                    boolean removed = options.asList().removeIf(entry -> switch (entry.getAsJsonObject()
+                            .getAsJsonObject("particle").get("type").getAsString()) {
+                        case "realistic_worldgen:fog", "realistic_worldgen:ash" -> true;
+                        default -> false;
+                    });
+                    if (removed && options.isEmpty()) attributes.remove("minecraft:visual/ambient_particles");
+                }
                 var biome = Biome.DIRECT_CODEC.parse(biomeOps, data)
                         .getOrThrow(error -> new IllegalArgumentException(id + " " + error));
                 biomes.register(ResourceKey.create(Registries.BIOME, id), biome, RegistrationInfo.BUILT_IN);
@@ -100,8 +113,20 @@ final class BiomeSurvey {
                     TagLoader.ElementLookup.fromWritableRegistry(biomes)));
         }
         biomes.freeze();
-        var others = registries.listRegistries().filter(r -> !r.key().equals(Registries.BIOME));
-        ops = HolderLookup.Provider.create(Stream.concat(others, Stream.of(biomes)))
+        // The vanilla climate presets capture biome holders when built. Rebuild them
+        // against our tagged registry so crossing a vanilla border preserves tag lookups.
+        var climateKey = Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST;
+        var climate = new MappedRegistry<>(climateKey, Lifecycle.stable());
+        climate.register(MultiNoiseBiomeSourceParameterLists.OVERWORLD,
+                new MultiNoiseBiomeSourceParameterList(MultiNoiseBiomeSourceParameterList.Preset.OVERWORLD, biomes),
+                RegistrationInfo.BUILT_IN);
+        climate.register(MultiNoiseBiomeSourceParameterLists.NETHER,
+                new MultiNoiseBiomeSourceParameterList(MultiNoiseBiomeSourceParameterList.Preset.NETHER, biomes),
+                RegistrationInfo.BUILT_IN);
+        climate.freeze();
+        var others = registries.listRegistries()
+                .filter(r -> !r.key().equals(Registries.BIOME) && !r.key().equals(climateKey));
+        ops = HolderLookup.Provider.create(Stream.concat(others, Stream.of(biomes, climate)))
                 .createSerializationContext(JsonOps.INSTANCE);
     }
 

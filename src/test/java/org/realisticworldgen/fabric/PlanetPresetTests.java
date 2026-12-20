@@ -18,6 +18,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BiomeTags;
@@ -80,6 +82,20 @@ class PlanetPresetTests {
                 () -> assertTrue(cave.is(family)),
                 () -> assertFalse(cave.is(BiomeTags.IS_RIVER)),
                 () -> assertEquals(7, survey.biomes.listElements().filter(h -> h.is(BiomeTags.IS_RIVER)).count()));
+    }
+
+    @Test void presetBiomesUseTheTaggedSurveyRegistry() throws IOException {
+        for (String name : List.of("small", "medium", "large", "very_large")) {
+            var source = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                    .resolve(PRESETS + name + ".json"))).getBiomeSource();
+            var possible = source.possibleBiomes();
+            assertTrue(possible.stream().anyMatch(h -> h.is(Biomes.LUSH_CAVES)), name);
+            for (var biome : possible) {
+                var key = biome.unwrapKey().orElseThrow();
+                assertSame(survey.biomes.get(key).orElseThrow(), biome, name + " " + key.identifier());
+                assertDoesNotThrow(() -> { biome.is(SubterraneanRiver.FAMILY); });
+            }
+        }
     }
 
     @Test void glowwormLakeOffersGlowSquidWhereTheCaveRuleAdmitsThem() {
@@ -253,6 +269,24 @@ class PlanetPresetTests {
                 assertFalse(source.named(slot).orElseThrow().is(Biomes.ICE_CAVES), size + " " + slot);
             }
         }
+    }
+
+    @Test void surveyPreservesVanillaParticleListsAndModifiers() {
+        var key = EnvironmentAttributes.AMBIENT_PARTICLES;
+        var mercury = survey.biomes.getValue(Identifier.parse("realistic_worldgen:mercury_caves")).getAttributes();
+        var volcano = survey.biomes.getValue(Identifier.parse("realistic_worldgen:volcano")).getAttributes();
+        var salar = survey.biomes.getValue(Identifier.parse("realistic_worldgen:salar")).getAttributes();
+        var dust = mercury.applyModifier(key, List.of());
+        assertEquals(1, dust.size());
+        assertEquals(0.0008f, dust.getFirst().probability());
+        var particle = assertInstanceOf(BlockParticleOption.class, dust.getFirst().particle());
+        assertSame(ParticleTypes.FALLING_DUST, particle.getType());
+        assertTrue(particle.getState().is(Blocks.IRON_BLOCK));
+        var combined = volcano.applyModifier(key, dust);
+        assertEquals(2, combined.size());
+        assertEquals(dust.getFirst(), combined.getFirst());
+        assertSame(ParticleTypes.WHITE_ASH, combined.getLast().particle().getType());
+        assertTrue(salar.applyModifier(key, combined).isEmpty());
     }
 
     @Test void waterFogColorsReachTheMinecraftAttribute() {
