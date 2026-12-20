@@ -244,10 +244,11 @@ class PlanetPresetTests {
         // Record the quart selected by 26.3 independently of terrain generation.
         var selected = new AtomicReference<BlockPos>();
         var plains = survey.biomes.get(Identifier.parse("minecraft:plains")).orElseThrow();
-        var lookup = BiomeSurvey.Lookup.create(847L, -64, 768, (x, y, z) -> {
+        var resolver = BiomeSurvey.workerResolver((x, y, z) -> {
             selected.set(new BlockPos(x, y, z));
             return plains;
         });
+        var lookup = BiomeSurvey.Lookup.create(847L, -64, 768, resolver);
         var boundary = new BlockPos(3320, 144, -2328);
         lookup.raw(boundary);
         assertEquals(new BlockPos(830, 36, -582), selected.get());

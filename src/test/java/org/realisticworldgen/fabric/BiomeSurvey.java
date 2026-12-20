@@ -203,6 +203,19 @@ final class BiomeSurvey {
                 gate, lookup.block(gate), lookup.raw(gate));
     }
 
+    // Worldgen 0.14.0 marks worker lookups to enable bear-den checks. Newer
+    // sources removed both the claim and its wrapper. Resolve this once per survey.
+    static BiomeResolver workerResolver(BiomeResolver resolver) {
+        try {
+            var wrap = PlanetBiomeSource.class.getMethod("asWorker", BiomeResolver.class);
+            return (BiomeResolver) wrap.invoke(null, resolver);
+        } catch (NoSuchMethodException absent) {
+            return resolver;
+        } catch (ReflectiveOperationException failed) {
+            throw new IllegalStateException("Cannot initialize Worldgen's biome resolver", failed);
+        }
+    }
+
     // The optional census counts biome exposure, including sea. It cannot measure births.
     public static void main(String[] args) throws IOException, URISyntaxException {
         if (args.length == 5 && args[3].equals("strongholds")) {
@@ -229,7 +242,7 @@ final class BiomeSurvey {
             var source = (PlanetBiomeSource) generator.getBiomeSource();
             source.bind(model);
             var lookup = Lookup.create(seed, generator.getMinY(), generator.getGenDepth(),
-                    PlanetBiomeSource.asWorker(source.createResolver(null)));
+                    workerResolver(source.createResolver(null)));
             if (coasts) {
                 CoastAudit.run(model, lookup);
                 return;
