@@ -39,7 +39,9 @@ import net.minecraft.tags.TagLoader;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
@@ -48,6 +50,7 @@ import org.realisticworldgen.planet.PlanetModel;
 /** Headless generator inputs. No game, save, client registries or Fabric callbacks. */
 final class BiomeSurvey {
     final MappedRegistry<Biome> biomes;
+    final DimensionType overworld;
     private final RegistryOps<JsonElement> ops;
 
     // Bootstrap creates the built-in registries but skips the data reload. Without vanilla
@@ -69,6 +72,7 @@ final class BiomeSurvey {
         bootstrap();
         biomes = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
         var registries = withPlacedFeatures(root, VanillaRegistries.createWorldLookup());
+        overworld = registries.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
         var biomeOps = registries.createSerializationContext(JsonOps.INSTANCE);
         registries.lookupOrThrow(Registries.BIOME).listElements()
                 .forEach(h -> biomes.register(h.key(), h.value(), RegistrationInfo.BUILT_IN));
@@ -155,13 +159,13 @@ final class BiomeSurvey {
         return PlanetChunkGenerator.CODEC.codec().parse(ops, generator).getOrThrow();
     }
 
-    // Match fresh chunks, without blending or upgrades. Minecraft jitters the
-    // selected quart for blocks and spawn tables, but not for spawn probability.
+    // Fresh 26.4.1 chunks store the resolved biome at block resolution. Both
+    // generation spawn attributes read that biome. Keep raw quarts for comparison.
     record Lookup(BiomeManager manager, int maxY) {
-        static Lookup create(long seed, int minY, int height, BiomeResolver resolver) {
+        static Lookup create(long seed, int minY, int height, NoiseBiomeResolver resolver) {
             int maxY = minY + height - 1;
             int low = QuartPos.fromBlock(minY), high = QuartPos.fromBlock(maxY);
-            BiomeResolver bounded = (x, y, z) -> resolver.getNoiseBiome(x, Math.clamp(y, low, high), z);
+            NoiseBiomeResolver bounded = (x, y, z) -> resolver.getNoiseBiome(x, Math.clamp(y, low, high), z);
             return new Lookup(new BiomeManager(bounded, BiomeManager.obfuscateSeed(seed)), maxY);
         }
 
@@ -170,7 +174,8 @@ final class BiomeSurvey {
         }
 
         String raw(BlockPos pos) {
-            return key(manager.getNoiseBiomeAtPosition(pos));
+            return key(manager.getNoiseBiome(QuartPos.fromBlock(pos.getX()), QuartPos.fromBlock(pos.getY()),
+                    QuartPos.fromBlock(pos.getZ())));
         }
 
         String block(BlockPos pos) {
@@ -203,16 +208,16 @@ final class BiomeSurvey {
         }
         System.out.printf("At %s quart=%s block=%s above=%s matchingBlockInChunk=%d/256 matchingAbove=%d/256%n",
                 pos, lookup.raw(pos), key, lookup.block(pos.above()), same, above);
-        System.out.printf("Generation %s spawnTable=%s probabilityBiome=%s%n",
+        System.out.printf("Generation %s spawnTableAndProbability=%s rawQuart=%s%n",
                 gate, lookup.block(gate), lookup.raw(gate));
     }
 
     // Worldgen 0.14.0 marks worker lookups to enable bear-den checks. Newer
     // sources removed both the claim and its wrapper. Resolve this once per survey.
-    static BiomeResolver workerResolver(BiomeResolver resolver) {
+    static NoiseBiomeResolver workerResolver(NoiseBiomeResolver resolver) {
         try {
-            var wrap = PlanetBiomeSource.class.getMethod("asWorker", BiomeResolver.class);
-            return (BiomeResolver) wrap.invoke(null, resolver);
+            var wrap = PlanetBiomeSource.class.getMethod("asWorker", NoiseBiomeResolver.class);
+            return (NoiseBiomeResolver) wrap.invoke(null, resolver);
         } catch (NoSuchMethodException absent) {
             return resolver;
         } catch (ReflectiveOperationException failed) {
@@ -272,7 +277,7 @@ final class BiomeSurvey {
                 int row = (z - first) / step + 1;
                 if (row % 128 == 0) System.out.printf("Row %d of %d%n", row, side / step);
             }
-            System.out.println("Biome surfaceQuart surfaceBlock generationSpawnTable generationProbabilityBiome");
+            System.out.println("Biome surfaceQuart surfaceBlock generationSpawnTableAndProbability generationRawQuart");
             counts.forEach((id, c) -> System.out.printf("%s %d %d %d %d%n", id, c[0], c[1], c[2], c[3]));
         }
     }
