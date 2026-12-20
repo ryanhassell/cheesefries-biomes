@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "realistic_worldgen:stone_forest",
+    "realistic_worldgen:tiankeng",
+    "realistic_worldgen:tower_karst"
+  ]
+}

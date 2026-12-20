@@ -5,6 +5,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.realisticworldgen.fabric.DeltaBankGrass;
+import org.realisticworldgen.fabric.MoorHollowMoss;
 import org.realisticworldgen.planet.PlanetModel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,5 +20,6 @@ abstract class DeltaBankMixin {
     private static void biomes$bankGrass(WorldGenLevel level, ChunkAccess chunk, PlanetModel model,
                                          List<BoundingBox> boxes, CallbackInfo ci) {
         DeltaBankGrass.place(level, chunk, model.seed, boxes);
+        MoorHollowMoss.place(level, chunk, model.seed, boxes);
     }
 }
