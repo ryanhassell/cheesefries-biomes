@@ -423,12 +423,38 @@ class PlanetPresetTests {
                     .noneMatch(p -> p.particle().getType() == ParticleTypes.BUBBLE), neighbor);
         }
 
-        // The headless registry lacks the Worldgen loop. Check its ID and decode the rest with vanilla.
-        var sounds = read(ROOT.resolve(BIOMES).resolve("subterranean_delta.json"))
+        assertEquals(AmbientSounds.LEGACY_CAVE_SETTINGS,
+                vanillaAmbience("subterranean_delta", "realistic_worldgen:ambient.subterranean_river.loop"));
+    }
+
+    @Test void lavaTubesKeepTheirLoopWithSparseBasaltDustAndDraught() throws IOException {
+        var particles = EnvironmentAttributes.AMBIENT_PARTICLES;
+        var tube = survey.biomes.getValue(Identifier.parse("realistic_worldgen:lava_tubes")).getAttributes();
+        var grit = tube.applyModifier(particles, List.of());
+        assertEquals(1, grit.size());
+        var dust = assertInstanceOf(BlockParticleOption.class, grit.getFirst().particle());
+        assertSame(ParticleTypes.FALLING_DUST, dust.getType());
+        assertTrue(dust.getState().is(Blocks.BASALT));
+        assertEquals(2, tube.applyModifier(particles, grit).size(), "append to existing particles");
+        double perSecond = 20 * 2 * 667 * (double) grit.getFirst().probability();
+        assertTrue(perSecond > 0 && perSecond <= 2.5, "all-air mean grains per second " + perSecond);
+
+        var sounds = vanillaAmbience("lava_tubes", "realistic_worldgen:ambient.lava_tubes.loop");
+        assertEquals(AmbientSounds.LEGACY_CAVE_SETTINGS.mood(), sounds.mood());
+        assertEquals(1, sounds.additions().size());
+        var draught = sounds.additions().getFirst();
+        assertSame(SoundEvents.DRY_GRASS, draught.soundEvent().value());
+        double perMinute = 20 * 60 * draught.tickChance();
+        assertTrue(perMinute > 0 && perMinute <= 0.4, "mean draughts per minute " + perMinute);
+    }
+
+    // The headless registry lacks Worldgen loops. Check the ID and decode the rest with vanilla.
+    private static AmbientSounds vanillaAmbience(String name, String loop) throws IOException {
+        var sounds = read(ROOT.resolve(BIOMES).resolve(name + ".json"))
                 .getAsJsonObject("attributes").getAsJsonObject("minecraft:audio/ambient_sounds");
-        assertEquals("realistic_worldgen:ambient.subterranean_river.loop", sounds.remove("loop").getAsString());
+        assertEquals(loop, sounds.remove("loop").getAsString());
         var ops = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY).createSerializationContext(JsonOps.INSTANCE);
-        assertEquals(AmbientSounds.LEGACY_CAVE_SETTINGS, AmbientSounds.CODEC.parse(ops, sounds).getOrThrow());
+        return AmbientSounds.CODEC.parse(ops, sounds).getOrThrow();
     }
 
     @Test void surveyPreservesVanillaParticleListsAndModifiers() {
