@@ -39,7 +39,6 @@ import net.minecraft.tags.TagLoader;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -85,7 +84,11 @@ final class BiomeSurvey {
                 // Fabric registers biome loops and the fog and ash particles at runtime.
                 // Keep vanilla particles, including append modifiers and explicit clears.
                 var attributes = data.getAsJsonObject("attributes");
-                attributes.remove("minecraft:audio/ambient_sounds");
+                var sounds = attributes.getAsJsonObject("minecraft:audio/ambient_sounds");
+                if (sounds != null && sounds.has("loop")
+                        && sounds.get("loop").getAsString().startsWith("realistic_worldgen:")) {
+                    attributes.remove("minecraft:audio/ambient_sounds");
+                }
                 var particles = attributes.get("minecraft:visual/ambient_particles");
                 if (particles != null) {
                     var options = particles.isJsonArray() ? particles.getAsJsonArray()
@@ -209,6 +212,19 @@ final class BiomeSurvey {
                 gate, lookup.block(gate), lookup.raw(gate));
     }
 
+    // Worldgen 0.14.0 marks worker lookups to enable bear-den checks. Newer
+    // sources removed both the claim and its wrapper. Resolve this once per survey.
+    static NoiseBiomeResolver workerResolver(NoiseBiomeResolver resolver) {
+        try {
+            var wrap = PlanetBiomeSource.class.getMethod("asWorker", NoiseBiomeResolver.class);
+            return (NoiseBiomeResolver) wrap.invoke(null, resolver);
+        } catch (NoSuchMethodException absent) {
+            return resolver;
+        } catch (ReflectiveOperationException failed) {
+            throw new IllegalStateException("Cannot initialize Worldgen's biome resolver", failed);
+        }
+    }
+
     // The optional census counts biome exposure, including sea. It cannot measure births.
     public static void main(String[] args) throws IOException, URISyntaxException {
         if (args.length == 5 && args[3].equals("strongholds")) {
@@ -235,7 +251,7 @@ final class BiomeSurvey {
             var source = (PlanetBiomeSource) generator.getBiomeSource();
             source.bind(model);
             var lookup = Lookup.create(seed, generator.getMinY(), generator.getGenDepth(),
-                    source.createResolver(null));
+                    workerResolver(source.createResolver(null)));
             if (coasts) {
                 CoastAudit.run(model, lookup);
                 return;

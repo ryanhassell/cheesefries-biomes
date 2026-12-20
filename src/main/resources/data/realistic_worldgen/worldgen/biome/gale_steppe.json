@@ -1,5 +1,19 @@
 {
   "attributes": {
+    "minecraft:audio/ambient_sounds": {
+      "additions": [
+        {
+          "sound": "minecraft:block.dry_grass.ambient",
+          "tick_chance": 0.0007
+        }
+      ],
+      "mood": {
+        "sound": "minecraft:ambient.cave",
+        "tick_delay": 6000,
+        "block_search_extent": 8,
+        "offset": 2.0
+      }
+    },
     "minecraft:audio/background_music": {
       "default": {
         "max_delay": 24000,
@@ -125,6 +139,18 @@
         }
       },
       "modifier": "overlay"
+    },
+    "minecraft:visual/ambient_particles": {
+      "modifier": "append",
+      "argument": [
+        {
+          "particle": {
+            "type": "minecraft:tinted_leaves",
+            "color": -2310800
+          },
+          "probability": 0.00008
+        }
+      ]
     },
     "minecraft:visual/fog_color": "#d4dde6",
     "minecraft:visual/sky_color": "#7db4f4"
