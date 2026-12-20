@@ -1,7 +1,13 @@
 {
   "attributes": {
     "minecraft:audio/ambient_sounds": {
-      "loop": "realistic_worldgen:ambient.subterranean_river.loop"
+      "loop": "realistic_worldgen:ambient.subterranean_river.loop",
+      "mood": {
+        "sound": "minecraft:ambient.cave",
+        "tick_delay": 6000,
+        "block_search_extent": 8,
+        "offset": 2.0
+      }
     },
     "minecraft:audio/background_music": {
       "default": {
@@ -153,6 +159,17 @@
         }
       },
       "modifier": "overlay"
+    },
+    "minecraft:visual/ambient_particles": {
+      "modifier": "append",
+      "argument": [
+        {
+          "particle": {
+            "type": "minecraft:bubble"
+          },
+          "probability": 0.00018
+        }
+      ]
     },
     "minecraft:visual/sky_color": "#7ba4ff",
     "minecraft:visual/water_fog_color": "#22352e"
