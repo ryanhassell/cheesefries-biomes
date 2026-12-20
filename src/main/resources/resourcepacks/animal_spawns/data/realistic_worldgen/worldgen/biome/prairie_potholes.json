@@ -139,7 +139,9 @@
     [],
     [],
     [],
-    [],
+    [
+      "minecraft:seagrass_cold"
+    ],
     [
       "minecraft:freeze_top_layer"
     ]
