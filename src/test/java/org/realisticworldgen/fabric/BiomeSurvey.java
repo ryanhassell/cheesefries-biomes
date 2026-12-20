@@ -145,7 +145,25 @@ final class BiomeSurvey {
             for (var path : files.filter(p -> p.toString().endsWith(".json")).toList()) {
                 var id = Identifier.fromNamespaceAndPath("realistic_worldgen",
                         path.getFileName().toString().replace(".json", ""));
-                var feature = PlacedFeature.DIRECT_CODEC.parse(featureOps, BiomePackTests.read(path)).getOrThrow();
+                var data = BiomePackTests.read(path);
+                // Vanilla bootstrap lacks Worldgen's registered shrub. Keep the real placement,
+                // provider and state order, using distinguishable plants only for headless surveys.
+                if (id.getPath().equals("moor_heather")
+                        && !BuiltInRegistries.BLOCK.containsKey(Identifier.parse("realistic_worldgen:heather"))) {
+                    for (var element : data.getAsJsonObject("feature").getAsJsonObject("to_place").getAsJsonArray("states")) {
+                        var state = element.getAsJsonObject();
+                        if (!state.get("id").getAsString().equals("realistic_worldgen:heather"))
+                            throw new IllegalArgumentException("Unexpected heather state " + state);
+                        String stage = state.remove("properties").getAsJsonObject().get("stage").getAsString();
+                        state.addProperty("id", switch (stage) {
+                            case "green" -> "minecraft:short_grass";
+                            case "flowering" -> "minecraft:allium";
+                            case "old" -> "minecraft:fern";
+                            default -> throw new IllegalArgumentException("Unexpected heather stage " + stage);
+                        });
+                    }
+                }
+                var feature = PlacedFeature.DIRECT_CODEC.parse(featureOps, data).getOrThrow();
                 placed.register(ResourceKey.create(Registries.PLACED_FEATURE, id), feature, RegistrationInfo.BUILT_IN);
             }
         }

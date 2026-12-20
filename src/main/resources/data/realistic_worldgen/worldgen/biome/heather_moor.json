@@ -153,7 +153,9 @@
       "minecraft:monster_room_deep"
     ],
     [],
-    [],
+    [
+      "realistic_worldgen:moor_heather"
+    ],
     [],
     [],
     [
