@@ -28,6 +28,8 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -92,6 +94,39 @@ class PlanetPresetTests {
                 assertDoesNotThrow(() -> { biome.is(SubterraneanRiver.FAMILY); });
             }
         }
+    }
+
+    @Test void tropicalFishCanUseTheWaterColumnOfAnElevatedOasis() {
+        var oasis = survey.biomes.get(Identifier.parse("realistic_worldgen:oasis")).orElseThrow();
+        var river = survey.biomes.get(Biomes.RIVER).orElseThrow();
+        var attr = EnvironmentAttributes.NATURAL_MOB_SPAWNS;
+        var spawns = oasis.value().getAttributes().applyModifier(attr, attr.defaultValue());
+        assertTrue(spawns.getMobsToSpawn(MobCategory.WATER_AMBIENT).unwrap().stream()
+                .anyMatch(row -> row.value().type() == EntityTypes.TROPICAL_FISH));
+        // Small 847, pond waterline Y90. Test the oasis holder independently of
+        // Worldgen's earlier generic river claim at the pond center.
+        var p = new BlockPos(-5462, 89, -4205);
+        assertTrue(tropicalFishAt(oasis, p, 87, 90));
+        assertFalse(tropicalFishAt(oasis, p, 88, 90));
+        assertFalse(tropicalFishAt(oasis, p, 87, 89));
+        assertFalse(tropicalFishAt(river, p, 87, 90));
+        assertTrue(tropicalFishAt(river, p.atY(62), 60, 63));
+    }
+
+    private static boolean tropicalFishAt(Holder<Biome> biome, BlockPos pos, int bed, int waterline) {
+        var world = (ServerLevelAccessor) Proxy.newProxyInstance(ServerLevelAccessor.class.getClassLoader(),
+                new Class<?>[]{ServerLevelAccessor.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "getBiome" -> biome;
+                    case "getSeaLevel" -> 63;
+                    case "getBlockState", "getFluidState" -> {
+                        int y = ((BlockPos) args[0]).getY();
+                        var state = (y <= bed ? Blocks.MUD : y <= waterline ? Blocks.WATER : Blocks.AIR).defaultBlockState();
+                        yield method.getName().equals("getBlockState") ? state : state.getFluidState();
+                    }
+                    default -> throw new AssertionError(method);
+                });
+        return SpawnPlacements.checkSpawnRules(EntityTypes.TROPICAL_FISH, world, EntitySpawnReason.NATURAL,
+                pos, RandomSource.create(847L));
     }
 
     @Test void glowwormLakeOffersGlowSquidWhereTheCaveRuleAdmitsThem() {
