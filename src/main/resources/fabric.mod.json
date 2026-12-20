@@ -12,6 +12,9 @@
   "entrypoints": {
     "main": [
       "org.realisticworldgen.fabric.CheesefriesBiomes"
+    ],
+    "client": [
+      "org.realisticworldgen.biomes.client.BubbleLakeVoice"
     ]
   },
   "mixins": ["cheesefries_biomes.mixins.json"],
