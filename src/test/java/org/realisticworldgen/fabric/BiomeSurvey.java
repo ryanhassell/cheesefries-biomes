@@ -9,6 +9,7 @@ import java.net.URISyntaxException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
@@ -18,12 +19,18 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistrationInfo;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.tags.TagLoader;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
@@ -36,9 +43,23 @@ final class BiomeSurvey {
     final MappedRegistry<Biome> biomes;
     private final RegistryOps<JsonElement> ops;
 
-    BiomeSurvey(Path root) throws IOException {
+    // Bootstrap creates the built-in registries but skips the data reload. Without vanilla
+    // tags, grass fails sapling survival and sand and water fail shore material checks.
+    private static boolean tagsLoaded;
+    private static synchronized void bootstrap() throws IOException {
+        if (tagsLoaded) return;
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        var pack = ServerPacksSource.createVanillaPackSource().fullResources();
+        try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(pack))) {
+            var builtins = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+            for (var tags : TagLoader.loadTagsForExistingRegistries(resources, builtins)) tags.apply();
+        }
+        tagsLoaded = true;
+    }
+
+    BiomeSurvey(Path root) throws IOException {
+        bootstrap();
         biomes = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
         var registries = withPlacedFeatures(root, VanillaRegistries.createWorldLookup());
         var biomeOps = registries.createSerializationContext(JsonOps.INSTANCE);
