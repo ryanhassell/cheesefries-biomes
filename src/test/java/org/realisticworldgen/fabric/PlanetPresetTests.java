@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
@@ -240,6 +241,55 @@ class PlanetPresetTests {
         assertTrue(edge.placed.keySet().stream().allMatch(p -> p.getX() < split));
     }
 
+    @Test void prairieCaneNeedsOpenMudBesideWaterAndChecksTheRootBiome() throws IOException {
+        var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                .resolve(PRESETS + "small.json")));
+        var prairie = survey.biomes.get(Identifier.parse("realistic_worldgen:prairie_potholes")).orElseThrow();
+        var plains = survey.biomes.get(Biomes.PLAINS).orElseThrow();
+        var origin = SectionPos.of(new ChunkPos(-3, 7), generator.getMinY() >> 4).origin();
+        var features = generator.getBiomeGenerationSettings(prairie).features()
+                .get(GenerationStep.Decoration.TOP_LAYER_MODIFICATION.ordinal());
+        assertEquals(2, features.size());
+        assertTrue(features.get(0).is(Identifier.parse("minecraft:freeze_top_layer")));
+        var cane = features.get(1).value();
+        assertTrue(cane.feature().is(Identifier.parse("minecraft:sugar_cane")));
+        var random = RandomSource.create(847L);
+        var root = new BlockPos(origin.getX() + random.nextInt(16), 144, origin.getZ() + random.nextInt(16));
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var bank = new Surface(Blocks.MUD, 0);
+            var water = root.below().relative(side);
+            bank.placed.put(water, Blocks.WATER.defaultBlockState());
+            bank.place(generator, cane, origin, p -> p.equals(root) ? prairie : plains);
+            assertTrue(bank.at(water).is(Blocks.WATER));
+            int height = bank.placed.size() - 1;
+            assertTrue(height >= 2 && height <= 4);
+            for (int y = 0; y < height; y++) assertTrue(bank.at(root.above(y)).is(Blocks.SUGAR_CANE));
+        }
+        var dry = new Surface(Blocks.MUD, 0);
+        dry.place(generator, cane, origin, prairie);
+        assertTrue(dry.placed.isEmpty());
+        var pond = new Surface(Blocks.MUD, 1);
+        pond.place(generator, cane, origin, prairie);
+        assertTrue(pond.placed.isEmpty());
+        // Vanilla cane also survives beside frosted ice. Require an actual water source.
+        var frozen = new Surface(Blocks.MUD, 0);
+        frozen.placed.put(root.below().east(), Blocks.FROSTED_ICE.defaultBlockState());
+        frozen.place(generator, cane, origin, prairie);
+        assertEquals(1, frozen.placed.size());
+        for (var bed : List.of(Blocks.GRASS_BLOCK, Blocks.SAND, Blocks.MUD)) {
+            var bank = new Surface(bed, 0);
+            bank.placed.put(root.below().east(), Blocks.WATER.defaultBlockState());
+            if (bed == Blocks.MUD) bank.placed.put(root, Blocks.SHORT_GRASS.defaultBlockState());
+            var before = Map.copyOf(bank.placed);
+            bank.place(generator, cane, origin, p -> p.equals(root) ? prairie : plains);
+            assertEquals(before, bank.placed);
+        }
+        var outside = new Surface(Blocks.MUD, 0);
+        outside.placed.put(root.below().east(), Blocks.WATER.defaultBlockState());
+        outside.place(generator, cane, origin, plains);
+        assertEquals(1, outside.placed.size());
+    }
+
     @Test void oasisPadsLeaveShallowReedBedsAndNeighboringWaterClear() throws IOException {
         var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
                 .resolve(PRESETS + "small.json")));
@@ -327,13 +377,15 @@ class PlanetPresetTests {
         assertEquals(Map.of(inside, Blocks.BUSH.defaultBlockState()), edge.placed);
     }
 
-    @Test void earlySurfaceDetailsKeepTheirOwnBiomesAndSeedIndicesAcrossPresets() throws IOException {
+    @Test void surfaceDetailsKeepTheirOwnBiomesAndSeedIndicesAcrossPresets() throws IOException {
         // Terrain is built before decoration. A new entry in the vegetation step
         // would shift existing feature indices and therefore their random seeds.
         var desert = survey.biomes.get(Identifier.parse("realistic_worldgen:stony_desert")).orElseThrow();
         var oasis = survey.biomes.get(Identifier.parse("realistic_worldgen:oasis")).orElseThrow();
         var tundra = survey.biomes.get(Identifier.parse("realistic_worldgen:patterned_ground")).orElseThrow();
+        var prairie = survey.biomes.get(Identifier.parse("realistic_worldgen:prairie_potholes")).orElseThrow();
         int step = GenerationStep.Decoration.RAW_GENERATION.ordinal();
+        int top = GenerationStep.Decoration.TOP_LAYER_MODIFICATION.ordinal();
         for (var size : List.of("small", "medium", "large", "very_large")) {
             var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
                     .resolve(PRESETS + size + ".json")));
@@ -342,8 +394,15 @@ class PlanetPresetTests {
             assertTrue(possible.contains(desert), size);
             assertTrue(possible.contains(oasis), size);
             assertTrue(possible.contains(tundra), size);
-            var order = FeatureSorter.buildFeaturesPerStep(List.copyOf(possible),
-                    biome -> generator.getBiomeGenerationSettings(biome).features(), true).get(step);
+            assertTrue(possible.contains(prairie), size);
+            var sorted = FeatureSorter.buildFeaturesPerStep(List.copyOf(possible),
+                    biome -> generator.getBiomeGenerationSettings(biome).features(), true);
+            var order = sorted.get(step);
+            // Appending cane after freeze_top_layer keeps the existing surface seed.
+            var bank = generator.getBiomeGenerationSettings(prairie).features().get(top);
+            assertEquals(2, sorted.get(top).features().size(), size);
+            assertSame(bank.get(0).value(), sorted.get(top).features().get(0), size);
+            assertSame(bank.get(1).value(), sorted.get(top).features().get(1), size);
             for (var biome : possible) {
                 var stages = generator.getBiomeGenerationSettings(biome).features();
                 var entries = stages.size() > step ? stages.get(step).size() : 0;
