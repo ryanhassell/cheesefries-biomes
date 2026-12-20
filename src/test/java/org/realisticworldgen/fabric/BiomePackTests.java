@@ -86,6 +86,17 @@ class BiomePackTests {
         }
     }
 
+    @Test void overworldTagIncludesEveryPlanetBiome() throws IOException {
+        var tag = read(ROOT.resolve("data/minecraft/tags/worldgen/biome/is_overworld.json"));
+        var tagged = new HashSet<String>();
+        tag.getAsJsonArray("values").forEach(element -> tagged.add(element.getAsString()));
+        try (var files = Files.list(ROOT.resolve(BIOMES))) {
+            var missing = files.map(path -> "realistic_worldgen:" + path.getFileName().toString().replace(".json", ""))
+                    .filter(id -> !tagged.contains(id)).sorted().toList();
+            assertTrue(missing.isEmpty(), "Missing from is_overworld " + missing);
+        }
+    }
+
     @Test void explicitClimateSettingsStayInRange() throws IOException {
         try (var entries = Files.list(ROOT.resolve(BIOMES))) {
             for (var path : entries.toList()) {
