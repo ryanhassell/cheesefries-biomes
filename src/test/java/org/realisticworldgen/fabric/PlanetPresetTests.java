@@ -380,6 +380,58 @@ class PlanetPresetTests {
         assertEquals(Map.of(inside, Blocks.BUSH.defaultBlockState()), edge.placed);
     }
 
+    @Test void blueHoleGrassNeedsShallowReefRockAndOpenWater() throws IOException {
+        var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                .resolve(PRESETS + "small.json")));
+        var hole = survey.biomes.get(Identifier.parse("realistic_worldgen:blue_hole")).orElseThrow();
+        var ocean = survey.biomes.get(Biomes.WARM_OCEAN).orElseThrow();
+        var origin = SectionPos.of(new ChunkPos(-46, 208), generator.getMinY() >> 4).origin();
+        var features = generator.getBiomeGenerationSettings(hole).features()
+                .get(GenerationStep.Decoration.RAW_GENERATION.ordinal()).stream()
+                .filter(f -> f.is(Identifier.parse("realistic_worldgen:blue_hole_seagrass"))).toList();
+        assertEquals(1, features.size());
+        var grass = features.getFirst().value();
+        for (int depth : List.of(2, 12)) {
+            var rim = new Surface(Blocks.CALCITE, depth);
+            rim.place(generator, grass, origin, hole);
+            long roots = rim.placed.keySet().stream().filter(p -> p.getY() == 144).count();
+            assertTrue(roots > 0 && roots <= 16);
+            rim.placed.forEach((pos, state) -> {
+                assertTrue(state.is(Blocks.SEAGRASS) || state.is(Blocks.TALL_SEAGRASS));
+                assertTrue(state.getFluidState().is(FluidTags.WATER));
+                assertTrue(pos.getY() == 144 || pos.getY() == 145);
+            });
+        }
+        for (int depth : List.of(0, 1, 13)) {
+            var bank = new Surface(Blocks.CALCITE, depth);
+            bank.place(generator, grass, origin, hole);
+            assertTrue(bank.placed.isEmpty());
+        }
+        for (var bed : List.of(Blocks.BRAIN_CORAL_BLOCK, Blocks.STONE, Blocks.SAND)) {
+            var other = new Surface(bed, 4);
+            other.place(generator, grass, origin, hole);
+            assertTrue(other.placed.isEmpty());
+        }
+        var outside = new Surface(Blocks.CALCITE, 4);
+        outside.place(generator, grass, origin, ocean);
+        assertTrue(outside.placed.isEmpty());
+        var edge = new Surface(Blocks.CALCITE, 4);
+        int split = origin.getX() + 8;
+        edge.place(generator, grass, origin, p -> p.getX() < split ? hole : ocean);
+        assertFalse(edge.placed.isEmpty());
+        assertTrue(edge.placed.keySet().stream().allMatch(p -> p.getX() < split));
+        for (var obstacle : List.of(Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 1),
+                Blocks.KELP.defaultBlockState())) {
+            for (int y : List.of(144, 145)) {
+                var blocked = new Surface(Blocks.CALCITE, 4);
+                for (var p : BlockPos.betweenClosed(origin.atY(y), origin.atY(y).offset(15, 0, 15)))
+                    blocked.placed.put(p.immutable(), obstacle);
+                blocked.place(generator, grass, origin, hole);
+                assertTrue(blocked.placed.values().stream().allMatch(s -> s == obstacle));
+            }
+        }
+    }
+
     @Test void surfaceDetailsKeepTheirOwnBiomesAndSeedIndicesAcrossPresets() throws IOException {
         // Terrain is built before decoration. A new entry in the vegetation step
         // would shift existing feature indices and therefore their random seeds.
@@ -387,6 +439,7 @@ class PlanetPresetTests {
         var oasis = survey.biomes.get(Identifier.parse("realistic_worldgen:oasis")).orElseThrow();
         var tundra = survey.biomes.get(Identifier.parse("realistic_worldgen:patterned_ground")).orElseThrow();
         var prairie = survey.biomes.get(Identifier.parse("realistic_worldgen:prairie_potholes")).orElseThrow();
+        var hole = survey.biomes.get(Identifier.parse("realistic_worldgen:blue_hole")).orElseThrow();
         int step = GenerationStep.Decoration.RAW_GENERATION.ordinal();
         int top = GenerationStep.Decoration.TOP_LAYER_MODIFICATION.ordinal();
         for (var size : List.of("small", "medium", "large", "very_large")) {
@@ -398,6 +451,7 @@ class PlanetPresetTests {
             assertTrue(possible.contains(oasis), size);
             assertTrue(possible.contains(tundra), size);
             assertTrue(possible.contains(prairie), size);
+            assertTrue(possible.contains(hole), size);
             var sorted = FeatureSorter.buildFeaturesPerStep(List.copyOf(possible),
                     biome -> generator.getBiomeGenerationSettings(biome).features(), true);
             var order = sorted.get(step);
@@ -409,7 +463,8 @@ class PlanetPresetTests {
             for (var biome : possible) {
                 var stages = generator.getBiomeGenerationSettings(biome).features();
                 var entries = stages.size() > step ? stages.get(step).size() : 0;
-                int index = biome == desert ? 0 : biome == oasis ? 1 : biome == tundra ? 2 : -1;
+                int index = biome == desert ? 0 : biome == oasis ? 1 : biome == tundra ? 2
+                        : biome == hole ? 3 : -1;
                 assertEquals(index < 0 ? 0 : 1, entries, size + " " + biome.unwrapKey());
                 if (index >= 0) assertSame(order.features().get(index), stages.get(step).get(0).value(), size);
             }

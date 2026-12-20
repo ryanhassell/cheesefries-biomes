@@ -91,7 +91,9 @@
     "water_color": "#22469c"
   },
   "features": [
-    [],
+    [
+      "realistic_worldgen:blue_hole_seagrass"
+    ],
     [],
     [],
     [],
