@@ -91,7 +91,7 @@ class PlanetPresetTests {
                 () -> assertFalse(beach.is(BiomeTags.IS_RIVER)),
                 () -> assertTrue(cave.is(family)),
                 () -> assertFalse(cave.is(BiomeTags.IS_RIVER)),
-                () -> assertEquals(7, survey.biomes.listElements().filter(h -> h.is(BiomeTags.IS_RIVER)).count()));
+                () -> assertEquals(8, survey.biomes.listElements().filter(h -> h.is(BiomeTags.IS_RIVER)).count()));
     }
 
     @Test void presetBiomesUseTheTaggedSurveyRegistry() throws IOException {
@@ -803,9 +803,10 @@ class PlanetPresetTests {
                 assertEquals(id.toString(), slots.remove(slot.field).getAsString(), size + " " + slot.field);
             }
             assertEquals(69, seen.size(), size);
-            // New worlds opt into the two independent surface rules.
+            // New worlds opt into the independent surface rules.
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("moor_delta_claims"), size);
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("malpais_claims"), size);
+            assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("bubble_lake_claims"), size);
             // The unprefixed resource belongs to the World Generator dependency.
             try (var stream = PlanetChunkGenerator.class.getResourceAsStream("/" + file)) {
                 assertNotNull(stream, file);
