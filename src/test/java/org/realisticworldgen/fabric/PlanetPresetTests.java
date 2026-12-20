@@ -16,10 +16,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
@@ -297,6 +299,31 @@ class PlanetPresetTests {
         assertSame(SoundEvents.DRY_GRASS, rustle.soundEvent().value());
         double perMinute = 20 * 60 * rustle.tickChance();
         assertTrue(perMinute > 0.5 && perMinute <= 1, "mean rustles per minute " + perMinute);
+    }
+
+    @Test void subterraneanDeltaAddsSparseBubblesAndKeepsTheCaveMood() throws IOException {
+        var key = EnvironmentAttributes.AMBIENT_PARTICLES;
+        var delta = survey.biomes.getValue(Identifier.parse("realistic_worldgen:subterranean_delta")).getAttributes();
+        var bubbles = delta.applyModifier(key, List.of());
+        assertEquals(1, bubbles.size());
+        var bubble = bubbles.getFirst();
+        assertSame(ParticleTypes.BUBBLE, bubble.particle().getType());
+        // Small seed 5 at (-5429, 93, -891) gives about 70 delta water draws per tick.
+        double perMinute = 20 * 60 * 70 * (double) bubble.probability();
+        assertTrue(perMinute >= 10 && perMinute <= 20, "mean bubbles per minute " + perMinute);
+        assertEquals(2, delta.applyModifier(key, bubbles).size(), "append to existing particles");
+        for (var neighbor : List.of("glowworm_lake", "deep_cave_lake", "subterranean_river")) {
+            var attributes = survey.biomes.getValue(Identifier.parse("realistic_worldgen:" + neighbor)).getAttributes();
+            assertTrue(attributes.applyModifier(key, List.of()).stream()
+                    .noneMatch(p -> p.particle().getType() == ParticleTypes.BUBBLE), neighbor);
+        }
+
+        // The headless registry lacks the Worldgen loop. Check its ID and decode the rest with vanilla.
+        var sounds = read(ROOT.resolve(BIOMES).resolve("subterranean_delta.json"))
+                .getAsJsonObject("attributes").getAsJsonObject("minecraft:audio/ambient_sounds");
+        assertEquals("realistic_worldgen:ambient.subterranean_river.loop", sounds.remove("loop").getAsString());
+        var ops = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY).createSerializationContext(JsonOps.INSTANCE);
+        assertEquals(AmbientSounds.LEGACY_CAVE_SETTINGS, AmbientSounds.CODEC.parse(ops, sounds).getOrThrow());
     }
 
     @Test void surveyPreservesVanillaParticleListsAndModifiers() {
