@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "realistic_worldgen:glacier",
+    "realistic_worldgen:patterned_ground",
+    "realistic_worldgen:thermokarst"
+  ]
+}
