@@ -1,7 +1,19 @@
 {
   "attributes": {
     "minecraft:audio/ambient_sounds": {
-      "loop": "realistic_worldgen:ambient.hot_springs.loop"
+      "additions": [
+        {
+          "sound": "minecraft:block.bubble_column.bubble_pop",
+          "tick_chance": 0.0009
+        }
+      ],
+      "loop": "realistic_worldgen:ambient.hot_springs.loop",
+      "mood": {
+        "sound": "minecraft:ambient.cave",
+        "tick_delay": 6000,
+        "block_search_extent": 8,
+        "offset": 2.0
+      }
     },
     "minecraft:audio/background_music": {
       "default": {
