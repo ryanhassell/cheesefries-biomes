@@ -101,7 +101,9 @@
     "water_color": "#3f76e4"
   },
   "features": [
-    [],
+    [
+      "realistic_worldgen:stony_desert_grass"
+    ],
     [
       "minecraft:lake_lava_underground"
     ],
