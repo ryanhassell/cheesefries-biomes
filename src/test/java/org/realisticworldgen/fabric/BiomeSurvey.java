@@ -10,6 +10,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
@@ -23,11 +24,15 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.tags.TagLoader;
@@ -78,6 +83,16 @@ final class BiomeSurvey {
                         .getOrThrow(error -> new IllegalArgumentException(id + " " + error));
                 biomes.register(ResourceKey.create(Registries.BIOME, id), biome, RegistrationInfo.BUILT_IN);
             }
+        }
+        // The holders above belong to this survey. Bind their tags from the same archive,
+        // including vanilla members before pack additions, on every comparison.
+        var info = new PackLocationInfo("cheesefries_biomes", Component.literal("Biomes"),
+                PackSource.BUILT_IN, Optional.empty());
+        var vanilla = ServerPacksSource.createVanillaPackSource().fullResources();
+        try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA,
+                List.of(vanilla, new PathPackResources(info, root)))) {
+            biomes.bindTags(TagLoader.loadTagsForRegistry(resources, Registries.BIOME,
+                    TagLoader.ElementLookup.fromWritableRegistry(biomes)));
         }
         biomes.freeze();
         var others = registries.listRegistries().filter(r -> !r.key().equals(Registries.BIOME));

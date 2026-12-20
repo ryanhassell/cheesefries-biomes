@@ -17,9 +17,12 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.ChunkPos;
@@ -56,6 +59,20 @@ class PlanetPresetTests {
                 () -> assertTrue(Blocks.GRASS_BLOCK.defaultBlockState().is(BlockTags.GRASS_BLOCKS)),
                 () -> assertTrue(Blocks.WATER.defaultBlockState().getFluidState().is(FluidTags.WATER)),
                 () -> assertFalse(Blocks.LAVA.defaultBlockState().getFluidState().is(FluidTags.WATER)));
+    }
+
+    @Test void surveyMergesVanillaAndPackBiomeTags() {
+        var family = TagKey.create(Registries.BIOME, Identifier.parse("realistic_worldgen:subterranean_river_family"));
+        var river = survey.biomes.get(Biomes.RIVER).orElseThrow();
+        var beach = survey.biomes.get(Biomes.BEACH).orElseThrow();
+        var cave = survey.biomes.get(Identifier.parse("realistic_worldgen:deep_cave_lake")).orElseThrow();
+        assertAll(
+                () -> assertTrue(river.is(BiomeTags.IS_RIVER)),
+                () -> assertTrue(beach.is(BiomeTags.IS_BEACH)),
+                () -> assertFalse(beach.is(BiomeTags.IS_RIVER)),
+                () -> assertTrue(cave.is(family)),
+                () -> assertFalse(cave.is(BiomeTags.IS_RIVER)),
+                () -> assertEquals(7, survey.biomes.listElements().filter(h -> h.is(BiomeTags.IS_RIVER)).count()));
     }
 
     @Test void jungleBushChecksTheSelectedDrySurfaceOnlyInItsOwnBiomes() throws IOException {
@@ -199,6 +216,7 @@ class PlanetPresetTests {
             colors.forEach((water, color) -> {
                 var reach = new RiverWaterClasses.Reach(water, false);
                 var open = source.riverFor(reach, false, () -> false);
+                assertTrue(open.is(BiomeTags.IS_RIVER), size + " " + water);
                 assertEquals(color.intValue(), open.value().getWaterColor() & 0xffffff, size + " " + water);
                 assertTrue(source.riverFor(reach, true, () -> false).is(Biomes.FROZEN_RIVER));
                 assertEquals(open, source.riverFor(reach, true, () -> true));
