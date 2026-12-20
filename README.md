@@ -1,5 +1,13 @@
 # Cheesefries' Biomes
 
+## Local port for Minecraft Java 26.4.1
+
+This source builds a local test jar with the Preview 5 version number. Use Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1. Keep this set separate from the 26.3 jars with the same filenames. Use a fresh test world. Existing saves have not been tested on this port.
+
+The 69 custom biomes sit alongside the vanilla palette. Cold underground locations can resolve to `minecraft:ice_caves`. The presets do not restore the former custom Ice Caves biome.
+
+The release notes and download links below describe earlier public versions.
+
 Explore 69 custom biomes on finite planets. Follow blackwater rivers into wetlands, look for kelp forests along cold coasts, or descend into crystal caves and underground lakes.
 
 The included planet presets enable the custom palette automatically. Add Mobs to enable habitat-specific animal spawns. With Biomes alone on the base pair, the custom biomes keep their vanilla spawn entries.
@@ -113,7 +121,7 @@ This build pairs the 70 custom biomes with World Generator 0.2.1. Biome placemen
 
 </details>
 
-## Install 0.5.0
+## Previous release installation for 0.5.0
 
 **Start a new generation 243 planet.** This set still targets Minecraft Java 26.3. It removes custom content and does not add the vanilla 26.4 biome. Keep generation 242 worlds on Core 0.12.0 and World Generator 0.13.0, with Biomes 0.4.3 and Mobs 0.56.0 if installed. Keep older worlds on their original versions. Back up saves and use matching client and server versions.
 
@@ -131,7 +139,7 @@ Custom biome placement is for planet presets. The biome pack does not convert ex
 
 With JDK 25, run `./gradlew build` or `.\gradlew.bat build` on Windows. The installable jar is in `build/libs/`. The build runs the tests and checks the packaged Fabric metadata.
 
-Gradle fetches the matching Cheesefries dependencies from their GitHub releases. For local development, put their versioned jars in one folder and pass `-PlocalMods=/absolute/path/to/jars` to Gradle.
+Use the local 26.4.1 dependency jars for this preview. Pass `-PlocalMods=/absolute/path/to/jars` to Gradle. The preview dependencies are not published.
 
 ## Related mods
 

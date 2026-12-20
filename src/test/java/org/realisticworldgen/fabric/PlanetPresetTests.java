@@ -5,14 +5,20 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.attribute.EnvironmentAttributeSystem;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.Climate;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,7 +32,7 @@ class PlanetPresetTests {
     }
 
     @Test void surveyDistinguishesRawQuartBlockAndGenerationLookups() {
-        // Record the quart selected by 26.3 independently of terrain generation.
+        // Record the quart selected by the game's resolver independently of terrain generation.
         var selected = new AtomicReference<BlockPos>();
         var plains = survey.biomes.get(Identifier.parse("minecraft:plains")).orElseThrow();
         var lookup = BiomeSurvey.Lookup.create(847L, -64, 768, (x, y, z) -> {
@@ -41,8 +47,6 @@ class PlanetPresetTests {
         lookup.block(boundary.above());
         assertEquals(new BlockPos(830, 36, -583), selected.get());
 
-        assertTrue(EnvironmentAttributes.NATURAL_MOB_SPAWNS.isFullResolutionBiomes());
-        assertFalse(EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY.isFullResolutionBiomes());
         var gate = lookup.generationPosition(boundary);
         assertEquals(new BlockPos(3312, 703, -2336), gate);
         lookup.block(gate);
@@ -52,6 +56,41 @@ class PlanetPresetTests {
         assertEquals(new BlockPos(831, 175, -581), selected.get());
         lookup.raw(interior);
         assertEquals(new BlockPos(832, 175, -580), selected.get());
+
+        // 26.4.1 removed isFullResolutionBiomes. Exercise the same static layers
+        // as WorldGenRegion and require both attributes to sample the block biome.
+        var access = new RegistryAccess.ImmutableRegistryAccess(List.of(survey.biomes));
+        var level = (LevelAccessor) Proxy.newProxyInstance(LevelAccessor.class.getClassLoader(),
+                new Class<?>[]{LevelAccessor.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "registryAccess" -> access;
+                    case "dimensionType" -> survey.overworld;
+                    case "getBiome" -> lookup.manager().getBiome((int) args[0], (int) args[1], (int) args[2]);
+                    default -> throw new AssertionError(method);
+                });
+        var attributes = EnvironmentAttributeSystem.builder().addStaticLayers(level).build();
+        for (var attribute : List.of(EnvironmentAttributes.NATURAL_MOB_SPAWNS,
+                EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY)) {
+            selected.set(null);
+            attributes.getValue(attribute, interior);
+            assertEquals(new BlockPos(831, 175, -581), selected.get(), attribute.toString());
+        }
+    }
+
+    @Test void vanillaIceCavesRemainAvailableOnlyThroughTheOverworldDelegate() throws IOException {
+        // Same cold ocean column at the surface and underground, before authored claims.
+        var surface = Climate.target(-.9f, 0, -.4f, .6f, 0, .65f);
+        var underground = Climate.target(-.9f, 0, -.4f, .6f, .5f, .65f);
+        for (String size : List.of("small", "medium", "large", "very_large")) {
+            var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json"));
+            var source = (PlanetBiomeSource) survey.decode(preset).getBiomeSource();
+            assertTrue(source.baseClimateBiomes().getNoiseBiome(surface).is(Biomes.FROZEN_OCEAN), size);
+            var cave = source.baseClimateBiomes().getNoiseBiome(underground);
+            assertTrue(cave.is(Biomes.ICE_CAVES), size);
+            assertTrue(source.possibleBiomes().contains(cave), size);
+            for (var slot : PlanetBiomeSource.Named.values()) {
+                assertFalse(source.named(slot).orElseThrow().is(Biomes.ICE_CAVES), size + " " + slot);
+            }
+        }
     }
 
     @Test void waterFogColorsReachTheMinecraftAttribute() {
