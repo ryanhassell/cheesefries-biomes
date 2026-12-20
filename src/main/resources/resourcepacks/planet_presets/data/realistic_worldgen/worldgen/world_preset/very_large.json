@@ -93,6 +93,7 @@
           "dry_valleys": "realistic_worldgen:dry_valleys",
           "gale_steppe": "realistic_worldgen:gale_steppe",
           "malpais": "realistic_worldgen:malpais",
+          "moor_delta_claims": true,
           "inland_delta": "realistic_worldgen:inland_delta",
           "heather_moor": "realistic_worldgen:heather_moor",
           "bubble_lakes": "realistic_worldgen:bubble_lakes",
