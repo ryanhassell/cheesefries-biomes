@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Minecraft's default configuration writes rotating files in the project root. -->
+<Configuration>
+    <Appenders>
+        <Console name="test"><PatternLayout pattern="%msg%n"/></Console>
+    </Appenders>
+    <Loggers>
+        <Root level="info"><AppenderRef ref="test"/></Root>
+    </Loggers>
+</Configuration>

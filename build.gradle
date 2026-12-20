@@ -50,6 +50,14 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 25
 }
 test { useJUnitPlatform() }
+tasks.register('surveyBiomes', JavaExec) {
+    group = 'verification'
+    description = 'Sample one planet surface. Pass --args="<Biomes jar> <preset> <seed> <step>".'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.realisticworldgen.fabric.BiomeSurvey'
+    maxHeapSize = '1536m'
+    jvmArgs '-XX:ActiveProcessorCount=1', '-Djava.awt.headless=true'
+}
 processResources {
     def versions = [version: project.version, core_version: core_version, worldgen_version: worldgen_version]
     inputs.properties versions

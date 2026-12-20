@@ -5,21 +5,24 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BiomePackTests {
-    private static final Path ROOT = Path.of("src/main/resources");
-    private static final Path BIOMES = Path.of("data/realistic_worldgen/worldgen/biome");
+    static final Path ROOT = Path.of("src/main/resources");
+    static final String BIOMES = "data/realistic_worldgen/worldgen/biome";
+    static final String PRESETS = "data/realistic_worldgen/worldgen/world_preset/";
+    private static final String SPAWNS = "minecraft:gameplay/natural_mob_spawns";
 
-    private static JsonObject read(Path path) throws IOException {
+    static JsonObject read(Path path) throws IOException {
         return JsonParser.parseString(Files.readString(path)).getAsJsonObject();
     }
 
     @Test void everyPresetUsesTheSameInstalledBiomes() throws IOException {
-        Path presets = ROOT.resolve("resourcepacks/planet_presets/data/realistic_worldgen/worldgen/world_preset");
+        Path presets = ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS);
         try (var entries = Files.list(presets)) {
             assertEquals(Set.of("small.json", "medium.json", "large.json", "very_large.json"),
                     entries.map(p -> p.getFileName().toString()).collect(Collectors.toSet()));
@@ -46,7 +49,7 @@ class BiomePackTests {
     }
 
     @Test void everySizeMapsTheSameBiomeSlotsAndCoversTheInstalledSet() throws IOException {
-        Path presets = ROOT.resolve("resourcepacks/planet_presets/data/realistic_worldgen/worldgen/world_preset");
+        Path presets = ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS);
         JsonObject expected = null;
         for (String name : Set.of("small", "medium", "large", "very_large")) {
             var source = read(presets.resolve(name + ".json")).getAsJsonObject("dimensions")
@@ -64,16 +67,86 @@ class BiomePackTests {
         }
     }
 
-    @Test void enablingMobsOnlyChangesSpawnRules() throws IOException {
+    @Test void biomeTagsAppendUniqueInstalledKeys() throws IOException {
+        for (String namespace : Set.of("minecraft", "realistic_worldgen")) {
+            try (var files = Files.walk(ROOT.resolve("data/" + namespace + "/tags/worldgen/biome"))) {
+                for (var path : files.filter(Files::isRegularFile).toList()) {
+                    var tag = read(path);
+                    assertFalse(tag.get("replace").getAsBoolean(), path.toString());
+                    var seen = new HashSet<String>();
+                    for (var value : tag.getAsJsonArray("values")) {
+                        String id = value.getAsString();
+                        assertTrue(seen.add(id), path + " duplicate " + id);
+                        assertTrue(id.startsWith("realistic_worldgen:"), id);
+                        assertTrue(Files.isRegularFile(ROOT.resolve(BIOMES)
+                                .resolve(id.substring(id.indexOf(':') + 1) + ".json")), path + " " + id);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test void explicitClimateSettingsStayInRange() throws IOException {
+        try (var entries = Files.list(ROOT.resolve(BIOMES))) {
+            for (var path : entries.toList()) {
+                var biome = read(path);
+                assertTrue(biome.getAsJsonPrimitive("has_precipitation").isBoolean(), path.toString());
+                var downfall = biome.getAsJsonPrimitive("downfall");
+                assertTrue(downfall.isNumber() && downfall.getAsDouble() >= 0 && downfall.getAsDouble() <= 1,
+                        path.toString());
+                var temperature = biome.getAsJsonPrimitive("temperature");
+                assertTrue(temperature.isNumber() && Double.isFinite(temperature.getAsDouble()), path.toString());
+            }
+        }
+    }
+
+    // Biome resources replace the whole file. No vanilla entry should disappear or
+    // appear twice when the optional pack is active.
+    private static Set<String> validateSpawns(JsonObject biome, Path file) {
+        var rule = biome.getAsJsonObject("attributes").getAsJsonObject(SPAWNS);
+        assertEquals("overlay", rule.get("modifier").getAsString(), file.toString());
+        var args = rule.getAsJsonObject("argument");
+        Set<String> entities = new HashSet<>();
+        for (var category : args.getAsJsonObject("spawns_by_category").entrySet()) {
+            for (var element : category.getValue().getAsJsonArray()) {
+                var row = element.getAsJsonObject();
+                String type = row.get("type").getAsString();
+                String context = file + " " + category.getKey() + " " + type;
+                assertTrue(entities.add(type), "Duplicate spawn " + context);
+                assertTrue(row.get("weight").getAsBigDecimal().intValueExact() > 0, context);
+                var count = row.get("count");
+                if (count.isJsonObject()) {
+                    var range = count.getAsJsonObject();
+                    assertEquals("minecraft:uniform", range.get("type").getAsString(), context);
+                    int min = range.get("min_inclusive").getAsBigDecimal().intValueExact();
+                    int max = range.get("max_inclusive").getAsBigDecimal().intValueExact();
+                    assertTrue(0 < min && min <= max, context);
+                } else {
+                    assertTrue(count.getAsBigDecimal().intValueExact() > 0, context);
+                }
+            }
+        }
+        for (String type : args.getAsJsonObject("spawn_costs").keySet()) {
+            assertTrue(entities.contains(type), file + " unmatched cost " + type);
+        }
+        return entities;
+    }
+
+    @Test void enablingMobsOnlyAddsCustomSpawnRowsAndTheirCosts() throws IOException {
         Path custom = ROOT.resolve("resourcepacks/animal_spawns").resolve(BIOMES);
         try (var entries = Files.list(custom)) {
             for (var path : entries.toList()) {
                 var original = read(ROOT.resolve(BIOMES).resolve(path.getFileName()));
                 var overlay = read(path);
-                String rule = "minecraft:gameplay/natural_mob_spawns";
-                original.getAsJsonObject("attributes").remove(rule);
-                var spawns = overlay.getAsJsonObject("attributes").remove(rule);
-                assertTrue(spawns.toString().contains("realistic_worldgen:"), path.toString());
+                var customTypes = validateSpawns(overlay, path);
+                customTypes.removeIf(type -> !type.startsWith("realistic_worldgen:"));
+                assertFalse(customTypes.isEmpty(), path.toString());
+                var args = overlay.getAsJsonObject("attributes").getAsJsonObject(SPAWNS).getAsJsonObject("argument");
+                for (var category : args.getAsJsonObject("spawns_by_category").entrySet()) {
+                    category.getValue().getAsJsonArray().asList()
+                            .removeIf(e -> customTypes.contains(e.getAsJsonObject().get("type").getAsString()));
+                }
+                customTypes.forEach(args.getAsJsonObject("spawn_costs")::remove);
                 assertEquals(original, overlay, path.toString());
             }
         }
@@ -84,10 +157,14 @@ class BiomePackTests {
         assertTrue(read(custom.resolve("kelp_forest.json")).toString().contains("realistic_worldgen:sea_otter"));
         try (var entries = Files.list(ROOT.resolve(BIOMES))) {
             for (Path path : entries.toList()) {
-                var attributes = read(path).getAsJsonObject("attributes");
-                if (attributes == null) continue;
-                var spawns = attributes.get("minecraft:gameplay/natural_mob_spawns");
-                if (spawns != null) assertFalse(spawns.toString().contains("realistic_worldgen:"), path.toString());
+                var base = read(path);
+                assertTrue(validateSpawns(base, path).stream().allMatch(id -> id.startsWith("minecraft:")), path.toString());
+                var attributes = base.getAsJsonObject("attributes");
+                String probability = "minecraft:gameplay/creature_world_gen_spawn_probability";
+                if (attributes.has(probability)) {
+                    float p = attributes.get(probability).getAsFloat();
+                    assertTrue(0 <= p && p <= 0.1f, path + " exceeds default creature generation probability");
+                }
             }
         }
         try (var entries = Files.list(custom)) {
