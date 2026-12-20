@@ -90,7 +90,9 @@
     "water_color": "#2fd3c3"
   },
   "features": [
-    [],
+    [
+      "realistic_worldgen:oasis_lily_pads"
+    ],
     [],
     [],
     [
