@@ -77,10 +77,21 @@ final class BiomeSurvey {
                 var id = Identifier.fromNamespaceAndPath("realistic_worldgen",
                         path.getFileName().toString().replace(".json", ""));
                 var data = BiomePackTests.read(path);
-                // These two unrelated attributes reference mod-only sounds and particles.
+                // Fabric registers biome loops and the fog and ash particles at runtime.
+                // Keep vanilla particles, including append modifiers and explicit clears.
                 var attributes = data.getAsJsonObject("attributes");
                 attributes.remove("minecraft:audio/ambient_sounds");
-                attributes.remove("minecraft:visual/ambient_particles");
+                var particles = attributes.get("minecraft:visual/ambient_particles");
+                if (particles != null) {
+                    var options = particles.isJsonArray() ? particles.getAsJsonArray()
+                            : particles.getAsJsonObject().getAsJsonArray("argument");
+                    boolean removed = options.asList().removeIf(entry -> switch (entry.getAsJsonObject()
+                            .getAsJsonObject("particle").get("type").getAsString()) {
+                        case "realistic_worldgen:fog", "realistic_worldgen:ash" -> true;
+                        default -> false;
+                    });
+                    if (removed && options.isEmpty()) attributes.remove("minecraft:visual/ambient_particles");
+                }
                 var biome = Biome.DIRECT_CODEC.parse(biomeOps, data)
                         .getOrThrow(error -> new IllegalArgumentException(id + " " + error));
                 biomes.register(ResourceKey.create(Registries.BIOME, id), biome, RegistrationInfo.BUILT_IN);
