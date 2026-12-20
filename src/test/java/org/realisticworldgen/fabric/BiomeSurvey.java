@@ -127,17 +127,18 @@ final class BiomeSurvey {
             return;
         }
         boolean points = args.length >= 6 && args.length % 2 == 0 && args[3].equals("points");
+        boolean coasts = args.length == 4 && args[3].equals("coasts");
         if (!points && args.length != 4) {
-            throw new IllegalArgumentException("Expected jar, preset, seed, then a grid step, points x z [x z ...]"
+            throw new IllegalArgumentException("Expected jar, preset, seed, then a grid step, coasts, points x z [x z ...]"
                     + " or strongholds <no-tag control jar>");
         }
         try (var jar = FileSystems.newFileSystem(Path.of(args[0]))) {
             var survey = new BiomeSurvey(jar.getPath("/"));
             var preset = jar.getPath("/resourcepacks/planet_presets/" + BiomePackTests.PRESETS + args[1] + ".json");
             var generator = survey.decode(BiomePackTests.read(preset));
-            int step = points ? 0 : Integer.parseInt(args[3]);
+            int step = points || coasts ? 0 : Integer.parseInt(args[3]);
             int side = generator.config.side();
-            if (!points && (step <= 0 || step % 8 != 0 || side % step != 0)) {
+            if (!points && !coasts && (step <= 0 || step % 8 != 0 || side % step != 0)) {
                 throw new IllegalArgumentException("Use a multiple of 8 dividing the side for centered quart sampling");
             }
             long seed = Long.parseLong(args[2]);
@@ -146,6 +147,10 @@ final class BiomeSurvey {
             source.bind(model);
             var lookup = Lookup.create(seed, generator.getMinY(), generator.getGenDepth(),
                     PlanetBiomeSource.asWorker(source.createResolver(null)));
+            if (coasts) {
+                CoastAudit.run(model, lookup);
+                return;
+            }
             if (points) {
                 for (int i = 4; i < args.length; i += 2) {
                     trace(model, lookup, Integer.parseInt(args[i]), Integer.parseInt(args[i + 1]));
