@@ -97,38 +97,22 @@
     "minecraft:visual/fog_color": "#b8bcc4",
     "minecraft:visual/sky_color": "#8aa0c8"
   },
-  "carvers": [
-    "minecraft:cave",
-    "minecraft:cave_extra_underground",
-    "minecraft:canyon"
-  ],
+  "carvers": [],
   "downfall": 0.1,
   "effects": {
     "water_color": "#3a5fa8"
   },
   "features": [
     [],
-    [
-      "minecraft:lake_lava_underground"
-    ],
-    [
-      "minecraft:amethyst_geode"
-    ],
-    [
-      "minecraft:monster_room",
-      "minecraft:monster_room_deep"
-    ],
     [],
     [],
     [],
     [],
-    [
-      "minecraft:spring_water",
-      "minecraft:spring_lava"
-    ],
-    [
-      "minecraft:glow_lichen"
-    ],
+    [],
+    [],
+    [],
+    [],
+    [],
     []
   ],
   "has_precipitation": true,

@@ -786,7 +786,7 @@ class PlanetPresetTests {
         });
     }
 
-    @Test void overridesOnlyAddNamedSlotsAndEnableMoorDeltaClaims() throws IOException {
+    @Test void overridesOnlyAddNamedSlotsAndEnableSurfaceClaims() throws IOException {
         for (String size : List.of("small", "medium", "large", "very_large")) {
             String file = PRESETS + size + ".json";
             var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(file));
@@ -803,8 +803,9 @@ class PlanetPresetTests {
                 assertEquals(id.toString(), slots.remove(slot.field).getAsString(), size + " " + slot.field);
             }
             assertEquals(69, seen.size(), size);
-            // The only non-slot change is the explicit opt-in for new worlds.
+            // New worlds opt into the two independent surface rules.
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("moor_delta_claims"), size);
+            assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("malpais_claims"), size);
             // The unprefixed resource belongs to the World Generator dependency.
             try (var stream = PlanetChunkGenerator.class.getResourceAsStream("/" + file)) {
                 assertNotNull(stream, file);

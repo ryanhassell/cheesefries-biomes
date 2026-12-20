@@ -92,6 +92,7 @@
           "stony_desert": "realistic_worldgen:stony_desert",
           "dry_valleys": "realistic_worldgen:dry_valleys",
           "gale_steppe": "realistic_worldgen:gale_steppe",
+          "malpais_claims": true,
           "malpais": "realistic_worldgen:malpais",
           "moor_delta_claims": true,
           "inland_delta": "realistic_worldgen:inland_delta",
