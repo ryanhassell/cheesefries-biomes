@@ -499,6 +499,22 @@ class PlanetPresetTests {
         assertTrue(perMinute > 0 && perMinute <= 0.4, "mean draughts per minute " + perMinute);
     }
 
+    @Test void hotSpringsKeepTheirLoopWithOccasionalSurfacePops() throws IOException {
+        var sounds = vanillaAmbience("hot_springs", "realistic_worldgen:ambient.hot_springs.loop");
+        assertEquals(1, sounds.additions().size());
+        var pop = sounds.additions().getFirst();
+        // The vent itself already makes the continuous upward column sound.
+        assertSame(SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, pop.soundEvent().value());
+        double perMinute = 20 * 60 * pop.tickChance();
+        assertTrue(perMinute >= 0.5 && perMinute <= 1.5, "mean pops per minute " + perMinute);
+        assertEquals(AmbientSounds.LEGACY_CAVE_SETTINGS.mood(), sounds.mood());
+        for (var neighbor : List.of("geyser_basins", "hydrothermal_vents", "travertine_terraces", "mud_volcanoes")) {
+            var nearby = vanillaAmbience(neighbor, "realistic_worldgen:ambient." + neighbor + ".loop");
+            assertTrue(nearby.additions().stream()
+                    .noneMatch(a -> a.soundEvent().value() == SoundEvents.BUBBLE_COLUMN_BUBBLE_POP), neighbor);
+        }
+    }
+
     // The headless registry lacks Worldgen loops. Check the ID and decode the rest with vanilla.
     private static AmbientSounds vanillaAmbience(String name, String loop) throws IOException {
         var sounds = read(ROOT.resolve(BIOMES).resolve(name + ".json"))
