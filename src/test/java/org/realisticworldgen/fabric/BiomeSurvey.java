@@ -40,6 +40,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import org.realisticworldgen.planet.PlanetModel;
 
@@ -95,8 +97,20 @@ final class BiomeSurvey {
                     TagLoader.ElementLookup.fromWritableRegistry(biomes)));
         }
         biomes.freeze();
-        var others = registries.listRegistries().filter(r -> !r.key().equals(Registries.BIOME));
-        ops = HolderLookup.Provider.create(Stream.concat(others, Stream.of(biomes)))
+        // The vanilla climate presets capture biome holders when built. Rebuild them
+        // against our tagged registry so crossing a vanilla border preserves tag lookups.
+        var climateKey = Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST;
+        var climate = new MappedRegistry<>(climateKey, Lifecycle.stable());
+        climate.register(MultiNoiseBiomeSourceParameterLists.OVERWORLD,
+                new MultiNoiseBiomeSourceParameterList(MultiNoiseBiomeSourceParameterList.Preset.OVERWORLD, biomes),
+                RegistrationInfo.BUILT_IN);
+        climate.register(MultiNoiseBiomeSourceParameterLists.NETHER,
+                new MultiNoiseBiomeSourceParameterList(MultiNoiseBiomeSourceParameterList.Preset.NETHER, biomes),
+                RegistrationInfo.BUILT_IN);
+        climate.freeze();
+        var others = registries.listRegistries()
+                .filter(r -> !r.key().equals(Registries.BIOME) && !r.key().equals(climateKey));
+        ops = HolderLookup.Provider.create(Stream.concat(others, Stream.of(biomes, climate)))
                 .createSerializationContext(JsonOps.INSTANCE);
     }
 

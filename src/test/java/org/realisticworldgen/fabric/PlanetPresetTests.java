@@ -78,6 +78,20 @@ class PlanetPresetTests {
                 () -> assertEquals(7, survey.biomes.listElements().filter(h -> h.is(BiomeTags.IS_RIVER)).count()));
     }
 
+    @Test void presetBiomesUseTheTaggedSurveyRegistry() throws IOException {
+        for (String name : List.of("small", "medium", "large", "very_large")) {
+            var source = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                    .resolve(PRESETS + name + ".json"))).getBiomeSource();
+            var possible = source.possibleBiomes();
+            assertTrue(possible.stream().anyMatch(h -> h.is(Biomes.LUSH_CAVES)), name);
+            for (var biome : possible) {
+                var key = biome.unwrapKey().orElseThrow();
+                assertSame(survey.biomes.get(key).orElseThrow(), biome, name + " " + key.identifier());
+                assertDoesNotThrow(() -> { biome.is(SubterraneanRiver.FAMILY); });
+            }
+        }
+    }
+
     @Test void glowwormLakeOffersGlowSquidWhereTheCaveRuleAdmitsThem() {
         var lake = survey.biomes.get(Identifier.parse("realistic_worldgen:glowworm_lake")).orElseThrow();
         var point = new BlockPos(-5723, 73, 354); // SMALL 99, modeled lake water
