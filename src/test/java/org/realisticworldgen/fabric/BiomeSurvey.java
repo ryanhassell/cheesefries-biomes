@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.Lifecycle;
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -120,10 +121,15 @@ final class BiomeSurvey {
     }
 
     // The optional census counts biome exposure, including sea. It cannot measure births.
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws IOException, URISyntaxException {
+        if (args.length == 5 && args[3].equals("strongholds")) {
+            StrongholdAudit.compare(Path.of(args[4]), Path.of(args[0]), args[1], Long.parseLong(args[2]));
+            return;
+        }
         boolean points = args.length >= 6 && args.length % 2 == 0 && args[3].equals("points");
         if (!points && args.length != 4) {
-            throw new IllegalArgumentException("Expected jar, preset, seed, then a grid step or points x z [x z ...]");
+            throw new IllegalArgumentException("Expected jar, preset, seed, then a grid step, points x z [x z ...]"
+                    + " or strongholds <no-tag control jar>");
         }
         try (var jar = FileSystems.newFileSystem(Path.of(args[0]))) {
             var survey = new BiomeSurvey(jar.getPath("/"));
