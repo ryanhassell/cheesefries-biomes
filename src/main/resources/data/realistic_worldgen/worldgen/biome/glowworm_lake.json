@@ -13,6 +13,10 @@
     "minecraft:gameplay/natural_mob_spawns": {
       "argument": {
         "spawn_costs": {
+          "minecraft:glow_squid": {
+            "charge": 0.8,
+            "energy_budget": 0.12
+          },
           "minecraft:spider": {
             "charge": 0.7,
             "energy_budget": 0.1
@@ -119,7 +123,17 @@
               "weight": 5
             }
           ],
-          "underground_water_creature": [],
+          "underground_water_creature": [
+            {
+              "type": "minecraft:glow_squid",
+              "count": {
+                "type": "minecraft:uniform",
+                "max_inclusive": 2,
+                "min_inclusive": 1
+              },
+              "weight": 10
+            }
+          ],
           "water_ambient": [],
           "water_creature": []
         }

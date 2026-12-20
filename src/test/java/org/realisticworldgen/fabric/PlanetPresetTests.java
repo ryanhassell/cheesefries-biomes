@@ -25,7 +25,10 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -73,6 +76,33 @@ class PlanetPresetTests {
                 () -> assertTrue(cave.is(family)),
                 () -> assertFalse(cave.is(BiomeTags.IS_RIVER)),
                 () -> assertEquals(7, survey.biomes.listElements().filter(h -> h.is(BiomeTags.IS_RIVER)).count()));
+    }
+
+    @Test void glowwormLakeOffersGlowSquidWhereTheCaveRuleAdmitsThem() {
+        var lake = survey.biomes.get(Identifier.parse("realistic_worldgen:glowworm_lake")).orElseThrow();
+        var point = new BlockPos(-5723, 73, 354); // SMALL 99, modeled lake water
+        assertTrue(admitsSquid(lake, point, Blocks.WATER, 0));
+        assertFalse(admitsSquid(lake, point, Blocks.WATER, 1));
+        assertFalse(admitsSquid(lake, point, Blocks.STONE, 0));
+        assertFalse(admitsSquid(survey.biomes.get(Biomes.RIVER).orElseThrow(), point, Blocks.WATER, 0));
+
+        var attr = EnvironmentAttributes.NATURAL_MOB_SPAWNS;
+        var spawns = lake.value().getAttributes().applyModifier(attr, attr.defaultValue());
+        var entries = spawns.getMobsToSpawn(MobCategory.UNDERGROUND_WATER_CREATURE).unwrap();
+        assertEquals(1, entries.size());
+        assertSame(EntityTypes.GLOW_SQUID, entries.getFirst().value().type());
+        assertNotNull(spawns.getMobSpawnCost(EntityTypes.GLOW_SQUID));
+    }
+
+    private static boolean admitsSquid(Holder<Biome> biome, BlockPos pos, Block block, int brightness) {
+        var level = (ServerLevelAccessor) Proxy.newProxyInstance(ServerLevelAccessor.class.getClassLoader(),
+                new Class<?>[]{ServerLevelAccessor.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "getBlockState" -> block.defaultBlockState();
+                    case "getRawBrightness" -> brightness;
+                    case "getBiome" -> biome;
+                    default -> throw new AssertionError(method);
+                });
+        return SubterraneanRiver.admitsGlowSquid(level, pos);
     }
 
     @Test void jungleBushChecksTheSelectedDrySurfaceOnlyInItsOwnBiomes() throws IOException {
