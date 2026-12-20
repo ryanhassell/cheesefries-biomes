@@ -167,7 +167,8 @@
       "minecraft:patch_leaf_litter",
       "minecraft:patch_pumpkin",
       "minecraft:patch_sugar_cane",
-      "minecraft:vines"
+      "minecraft:vines",
+      "minecraft:patch_melon_sparse"
     ],
     [
       "minecraft:freeze_top_layer"
