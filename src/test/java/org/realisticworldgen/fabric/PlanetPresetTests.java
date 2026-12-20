@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import org.junit.jupiter.api.BeforeAll;
@@ -21,6 +23,35 @@ class PlanetPresetTests {
 
     @BeforeAll static void loadBiomes() throws IOException {
         survey = new BiomeSurvey(ROOT);
+    }
+
+    @Test void surveyDistinguishesRawQuartBlockAndGenerationLookups() {
+        // Record the quart selected by 26.3 independently of terrain generation.
+        var selected = new AtomicReference<BlockPos>();
+        var plains = survey.biomes.get(Identifier.parse("minecraft:plains")).orElseThrow();
+        var lookup = BiomeSurvey.Lookup.create(847L, -64, 768, (x, y, z) -> {
+            selected.set(new BlockPos(x, y, z));
+            return plains;
+        });
+        var boundary = new BlockPos(3320, 144, -2328);
+        lookup.raw(boundary);
+        assertEquals(new BlockPos(830, 36, -582), selected.get());
+        lookup.block(boundary);
+        assertEquals(new BlockPos(830, 35, -583), selected.get());
+        lookup.block(boundary.above());
+        assertEquals(new BlockPos(830, 36, -583), selected.get());
+
+        assertTrue(EnvironmentAttributes.NATURAL_MOB_SPAWNS.isFullResolutionBiomes());
+        assertFalse(EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY.isFullResolutionBiomes());
+        var gate = lookup.generationPosition(boundary);
+        assertEquals(new BlockPos(3312, 703, -2336), gate);
+        lookup.block(gate);
+        assertEquals(new BlockPos(828, 175, -584), selected.get());
+        var interior = lookup.generationPosition(new BlockPos(3336, 144, -2312));
+        lookup.block(interior);
+        assertEquals(new BlockPos(831, 175, -581), selected.get());
+        lookup.raw(interior);
+        assertEquals(new BlockPos(832, 175, -580), selected.get());
     }
 
     @Test void waterFogColorsReachTheMinecraftAttribute() {

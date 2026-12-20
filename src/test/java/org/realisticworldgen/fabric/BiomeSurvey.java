@@ -11,8 +11,11 @@ import java.nio.file.Path;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
@@ -20,7 +23,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.biome.BiomeResolver;
 import org.realisticworldgen.planet.PlanetModel;
 
 /** Headless generator inputs. No game, save, client registries or Fabric callbacks. */
@@ -61,35 +67,102 @@ final class BiomeSurvey {
         return PlanetChunkGenerator.CODEC.codec().parse(ops, generator).getOrThrow();
     }
 
+    // Match fresh chunks, without blending or upgrades. Minecraft jitters the
+    // selected quart for blocks and spawn tables, but not for spawn probability.
+    record Lookup(BiomeManager manager, int maxY) {
+        static Lookup create(long seed, int minY, int height, BiomeResolver resolver) {
+            int maxY = minY + height - 1;
+            int low = QuartPos.fromBlock(minY), high = QuartPos.fromBlock(maxY);
+            BiomeResolver bounded = (x, y, z) -> resolver.getNoiseBiome(x, Math.clamp(y, low, high), z);
+            return new Lookup(new BiomeManager(bounded, BiomeManager.obfuscateSeed(seed)), maxY);
+        }
+
+        BlockPos generationPosition(BlockPos point) {
+            return ChunkPos.containing(point).getWorldPosition().atY(maxY);
+        }
+
+        String raw(BlockPos pos) {
+            return key(manager.getNoiseBiomeAtPosition(pos));
+        }
+
+        String block(BlockPos pos) {
+            return key(manager.getBiome(pos));
+        }
+
+        private static String key(Holder<Biome> biome) {
+            return biome.unwrapKey().orElseThrow().identifier().toString();
+        }
+    }
+
+    private static BlockPos surface(PlanetModel model, int x, int z) {
+        var column = model.column(x, z);
+        int y = column.top(model.config.seaLevel());
+        if (Double.isFinite(column.water())) y = Math.max(y, (int) Math.floor(column.water()));
+        return new BlockPos(x, y, z);
+    }
+
+    private static void trace(PlanetModel model, Lookup lookup, int x, int z) {
+        var pos = surface(model, x, z);
+        var gate = lookup.generationPosition(pos);
+        String key = lookup.block(pos);
+        int same = 0, above = 0;
+        for (int dx = 0; dx < 16; dx++) {
+            for (int dz = 0; dz < 16; dz++) {
+                var p = surface(model, gate.getX() + dx, gate.getZ() + dz);
+                if (lookup.block(p).equals(key)) same++;
+                if (lookup.block(p.above()).equals(key)) above++;
+            }
+        }
+        System.out.printf("At %s quart=%s block=%s above=%s matchingBlockInChunk=%d/256 matchingAbove=%d/256%n",
+                pos, lookup.raw(pos), key, lookup.block(pos.above()), same, above);
+        System.out.printf("Generation %s spawnTable=%s probabilityBiome=%s%n",
+                gate, lookup.block(gate), lookup.raw(gate));
+    }
+
     // The optional census counts biome exposure, including sea. It cannot measure births.
     public static void main(String[] args) throws IOException {
-        if (args.length != 4) throw new IllegalArgumentException("Expected jar, preset, seed and grid step");
+        boolean points = args.length >= 6 && args.length % 2 == 0 && args[3].equals("points");
+        if (!points && args.length != 4) {
+            throw new IllegalArgumentException("Expected jar, preset, seed, then a grid step or points x z [x z ...]");
+        }
         try (var jar = FileSystems.newFileSystem(Path.of(args[0]))) {
             var survey = new BiomeSurvey(jar.getPath("/"));
             var preset = jar.getPath("/resourcepacks/planet_presets/" + BiomePackTests.PRESETS + args[1] + ".json");
             var generator = survey.decode(BiomePackTests.read(preset));
-            int step = Integer.parseInt(args[3]);
+            int step = points ? 0 : Integer.parseInt(args[3]);
             int side = generator.config.side();
-            if (step <= 0 || step % 8 != 0 || side % step != 0) {
+            if (!points && (step <= 0 || step % 8 != 0 || side % step != 0)) {
                 throw new IllegalArgumentException("Use a multiple of 8 dividing the side for centered quart sampling");
             }
-            var model = new PlanetModel(Long.parseLong(args[2]), generator.config);
+            long seed = Long.parseLong(args[2]);
+            var model = new PlanetModel(seed, generator.config);
             var source = (PlanetBiomeSource) generator.getBiomeSource();
             source.bind(model);
-            var counts = new TreeMap<String, Long>();
+            var lookup = Lookup.create(seed, generator.getMinY(), generator.getGenDepth(),
+                    PlanetBiomeSource.asWorker(source.createResolver(null)));
+            if (points) {
+                for (int i = 4; i < args.length; i += 2) {
+                    trace(model, lookup, Integer.parseInt(args[i]), Integer.parseInt(args[i + 1]));
+                }
+                return;
+            }
+            var counts = new TreeMap<String, long[]>();
+            System.out.printf("Surface %s seed %s step %d offset %d%n", args[1], seed, step, step / 2);
             int first = -side / 2 + step / 2;
             for (int z = first; z < side / 2; z += step) {
                 for (int x = first; x < side / 2; x += step) {
-                    var column = model.column(x, z);
-                    int y = column.top(generator.config.seaLevel());
-                    if (Double.isFinite(column.water())) y = Math.max(y, (int) Math.floor(column.water()));
-                    var biome = source.getNoiseBiome(x >> 2, y >> 2, z >> 2, null);
-                    String key = biome.unwrapKey().orElseThrow().identifier().toString();
-                    counts.merge(key, 1L, Long::sum);
+                    var pos = surface(model, x, z);
+                    var gate = lookup.generationPosition(pos);
+                    counts.computeIfAbsent(lookup.raw(pos), k -> new long[4])[0]++;
+                    counts.computeIfAbsent(lookup.block(pos), k -> new long[4])[1]++;
+                    counts.computeIfAbsent(lookup.block(gate), k -> new long[4])[2]++;
+                    counts.computeIfAbsent(lookup.raw(gate), k -> new long[4])[3]++;
                 }
+                int row = (z - first) / step + 1;
+                if (row % 128 == 0) System.out.printf("Row %d of %d%n", row, side / step);
             }
-            System.out.printf("Surface %s seed %s step %d offset %d%n", args[1], args[2], step, step / 2);
-            counts.forEach((id, count) -> System.out.println(id + " " + count));
+            System.out.println("Biome surfaceQuart surfaceBlock generationSpawnTable generationProbabilityBiome");
+            counts.forEach((id, c) -> System.out.printf("%s %d %d %d %d%n", id, c[0], c[1], c[2], c[3]));
         }
     }
 }

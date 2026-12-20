@@ -52,7 +52,7 @@ tasks.withType(JavaCompile).configureEach {
 test { useJUnitPlatform() }
 tasks.register('surveyBiomes', JavaExec) {
     group = 'verification'
-    description = 'Sample one planet surface. Pass --args="<Biomes jar> <preset> <seed> <step>".'
+    description = 'Survey a planet with --args="<Biomes jar> <preset> <seed> <step>" or replace <step> with points x z [x z ...].'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'org.realisticworldgen.fabric.BiomeSurvey'
     maxHeapSize = '1536m'
