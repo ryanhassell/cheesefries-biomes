@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -199,6 +200,104 @@ class PlanetPresetTests {
         }));
     }
 
+    @Test void prairiePondGrassNeedsOpenWaterAndChecksEachRootBiome() throws IOException {
+        var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                .resolve(PRESETS + "small.json")));
+        generator.validate();
+        var target = survey.biomes.get(Identifier.parse("realistic_worldgen:prairie_potholes")).orElseThrow();
+        var plains = survey.biomes.get(Biomes.PLAINS).orElseThrow();
+        var origin = SectionPos.of(new ChunkPos(-3, 7), generator.getMinY() >> 4).origin();
+        var features = generator.getBiomeGenerationSettings(target).features()
+                .get(GenerationStep.Decoration.VEGETAL_DECORATION.ordinal()).stream()
+                .filter(f -> f.is(Identifier.parse("minecraft:seagrass_cold"))).toList();
+        assertEquals(1, features.size());
+        var grass = features.getFirst().value();
+        var deep = new Surface(Blocks.MUD, 3);
+        deep.place(generator, grass, origin, target);
+        assertTrue(deep.placed.containsValue(Blocks.SEAGRASS.defaultBlockState()));
+        assertTrue(deep.placed.values().stream().anyMatch(s -> s.is(Blocks.TALL_SEAGRASS)));
+        assertTrue(deep.placed.values().stream().allMatch(s -> s.getFluidState().is(FluidTags.WATER)));
+
+        var shallow = new Surface(Blocks.MUD, 1);
+        shallow.place(generator, grass, origin, target);
+        assertFalse(shallow.placed.isEmpty());
+        assertTrue(shallow.placed.values().stream().allMatch(s -> s.is(Blocks.SEAGRASS)));
+        var dry = new Surface(Blocks.MUD, 0);
+        dry.place(generator, grass, origin, target);
+        assertTrue(dry.placed.isEmpty());
+        var unsuitable = new Surface(Blocks.MAGMA_BLOCK, 3);
+        unsuitable.place(generator, grass, origin, target);
+        assertTrue(unsuitable.placed.isEmpty());
+        var outside = new Surface(Blocks.MUD, 3);
+        outside.place(generator, grass, origin, plains);
+        assertTrue(outside.placed.isEmpty());
+
+        // Split a single patch through its middle. The offset must happen before the biome filter.
+        var edge = new Surface(Blocks.MUD, 3);
+        int split = origin.getX() + RandomSource.create(847L).nextInt(16);
+        edge.place(generator, grass, origin, pos -> pos.getX() < split ? target : plains);
+        assertFalse(edge.placed.isEmpty());
+        assertTrue(edge.placed.size() < deep.placed.size());
+        assertTrue(edge.placed.keySet().stream().allMatch(p -> p.getX() < split));
+    }
+
+    @Test void stonyDesertGrassHasItsOwnDecorationStepAcrossPresets() throws IOException {
+        // Terrain is built before decoration. A new entry in the vegetation step
+        // would shift existing feature indices and therefore their random seeds.
+        var desert = survey.biomes.get(Identifier.parse("realistic_worldgen:stony_desert")).orElseThrow();
+        int step = GenerationStep.Decoration.RAW_GENERATION.ordinal();
+        for (var size : List.of("small", "medium", "large", "very_large")) {
+            var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                    .resolve(PRESETS + size + ".json")));
+            generator.validate();
+            var possible = generator.getBiomeSource().possibleBiomes();
+            assertTrue(possible.contains(desert), size);
+            for (var biome : possible) {
+                var stages = generator.getBiomeGenerationSettings(biome).features();
+                var entries = stages.size() > step ? stages.get(step).size() : 0;
+                assertEquals(biome == desert ? 1 : 0, entries, size + " " + biome.unwrapKey());
+            }
+        }
+    }
+
+    @Test void dryGrassIsSparseOnStonyDesertSandAndAbsentElsewhere() throws IOException {
+        var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                .resolve(PRESETS + "small.json")));
+        var desert = survey.biomes.get(Identifier.parse("realistic_worldgen:stony_desert")).orElseThrow();
+        var neighbor = survey.biomes.get(Identifier.parse("realistic_worldgen:hyperarid_desert")).orElseThrow();
+        var origin = SectionPos.of(new ChunkPos(-3, 7), generator.getMinY() >> 4).origin();
+        var features = generator.getBiomeGenerationSettings(desert).features()
+                .get(GenerationStep.Decoration.RAW_GENERATION.ordinal()).stream()
+                .filter(f -> f.is(Identifier.parse("realistic_worldgen:stony_desert_grass"))).toList();
+        assertEquals(1, features.size());
+        var grass = features.getFirst().value();
+        assertTrue(grass.feature().is(Identifier.parse("minecraft:dry_grass")));
+
+        var sand = new Surface(Blocks.SAND, 0);
+        sand.place(generator, grass, origin, desert);
+        assertEquals(2, sand.placed.size());
+        sand.placed.forEach((pos, state) -> {
+            assertEquals(144, pos.getY());
+            assertTrue(state.is(Blocks.SHORT_DRY_GRASS) || state.is(Blocks.TALL_DRY_GRASS));
+        });
+        for (var bed : List.of(Blocks.GRAVEL, Blocks.STONE, Blocks.DIRT, Blocks.TERRACOTTA)) {
+            var bare = new Surface(bed, 0);
+            bare.place(generator, grass, origin, desert);
+            assertTrue(bare.placed.isEmpty(), bed.toString());
+        }
+        var wet = new Surface(Blocks.SAND, 1);
+        wet.place(generator, grass, origin, desert);
+        assertTrue(wet.placed.isEmpty());
+        var outside = new Surface(Blocks.SAND, 0);
+        outside.place(generator, grass, origin, neighbor);
+        assertTrue(outside.placed.isEmpty());
+        var edge = new Surface(Blocks.SAND, 0);
+        var random = RandomSource.create(847L);
+        var first = new BlockPos(origin.getX() + random.nextInt(16), 144, origin.getZ() + random.nextInt(16));
+        edge.place(generator, grass, origin, pos -> pos.equals(first) ? desert : neighbor);
+        assertEquals(Map.of(first, sand.at(first)), edge.placed);
+    }
+
     // Flat soil with an adjustable water layer. Let the real feature read its own writes.
     private static final class Surface {
         private final Block soil;
@@ -217,16 +316,22 @@ class PlanetPresetTests {
             return placed.getOrDefault(pos, base.defaultBlockState());
         }
 
+        void place(PlanetChunkGenerator generator, PlacedFeature feature, BlockPos origin, Holder<Biome> biome) {
+            place(generator, feature, origin, pos -> biome);
+        }
+
         @SuppressWarnings("unchecked")
-        void place(PlanetChunkGenerator generator, PlacedFeature bush, BlockPos origin, Holder<Biome> biome) {
+        void place(PlanetChunkGenerator generator, PlacedFeature feature, BlockPos origin,
+                   Function<BlockPos, Holder<Biome>> biome) {
             var random = RandomSource.create(42L);
             var level = (WorldGenLevel) Proxy.newProxyInstance(WorldGenLevel.class.getClassLoader(),
                     new Class<?>[]{WorldGenLevel.class}, (proxy, method, args) -> switch (method.getName()) {
                         case "getMinY" -> generator.getMinY();
                         case "getMaxY" -> generator.getMinY() + generator.getGenDepth() - 1;
                         case "getHeight" -> args == null ? generator.getGenDepth()
-                                : 144 + (args[0] == Heightmap.Types.WORLD_SURFACE ? waterDepth : 0);
-                        case "getBiome" -> biome;
+                                : 144 + (args[0] == Heightmap.Types.WORLD_SURFACE
+                                        || args[0] == Heightmap.Types.WORLD_SURFACE_WG ? waterDepth : 0);
+                        case "getBiome" -> biome.apply((BlockPos) args[0]);
                         case "getRandom" -> random;
                         case "scheduleTick", "scheduleUniqueTick" -> null;
                         case "getBlockState" -> {
@@ -244,7 +349,7 @@ class PlanetPresetTests {
                         }
                         default -> throw new AssertionError(method);
                     });
-            new FeaturePlacer(level, generator).placeWithBiomeCheck(bush, RandomSource.create(847L), origin);
+            new FeaturePlacer(level, generator).placeWithBiomeCheck(feature, RandomSource.create(847L), origin);
         }
     }
 
