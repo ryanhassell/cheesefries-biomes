@@ -5,14 +5,27 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,6 +36,50 @@ class PlanetPresetTests {
 
     @BeforeAll static void loadBiomes() throws IOException {
         survey = new BiomeSurvey(ROOT);
+    }
+
+    @Test void jungleBushChecksTheSelectedDrySurfaceOnlyInItsOwnBiomes() throws IOException {
+        var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                .resolve(PRESETS + "medium.json")));
+        generator.validate();
+        var origin = SectionPos.of(new ChunkPos(-3, 7), generator.getMinY() >> 4).origin();
+        var random = RandomSource.create(847L);
+        var soil = new BlockPos(origin.getX() + random.nextInt(16), 143, origin.getZ() + random.nextInt(16));
+        var plains = survey.biomes.get(Identifier.parse("minecraft:plains")).orElseThrow();
+        int vegetation = GenerationStep.Decoration.VEGETAL_DECORATION.ordinal();
+        var jungleBush = Identifier.parse("minecraft:jungle_bush");
+        var targets = List.of("tower_karst", "drowned_tower_karst", "tiankeng", "tepui_talus");
+        assertAll(targets.stream().map(name -> () -> {
+            var biome = survey.biomes.get(Identifier.fromNamespaceAndPath("realistic_worldgen", name)).orElseThrow();
+            var bushes = generator.getBiomeGenerationSettings(biome).features().get(vegetation).stream()
+                    .map(Holder::value).filter(f -> f.feature().is(jungleBush)).toList();
+            assertEquals(1, bushes.size(), name);
+            var bush = bushes.getFirst();
+            assertEquals(List.of(soil), soilChecks(generator, bush, origin, biome, 0), name);
+            assertTrue(soilChecks(generator, bush, origin, biome, 1).isEmpty(), name + " underwater");
+            assertTrue(soilChecks(generator, bush, origin, plains, 0).isEmpty(), name + " outside biome");
+        }));
+    }
+
+    // Run the real placement chain on a stone plateau. The oak sapling survival check
+    // reads the supporting block, then rejects stone without needing to generate a tree.
+    private static List<BlockPos> soilChecks(PlanetChunkGenerator generator, PlacedFeature bush, BlockPos origin,
+                                             Holder<Biome> biome, int waterDepth) {
+        var checked = new ArrayList<BlockPos>();
+        var level = (WorldGenLevel) Proxy.newProxyInstance(WorldGenLevel.class.getClassLoader(),
+                new Class<?>[]{WorldGenLevel.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "getMinY" -> generator.getMinY();
+                    case "getHeight" -> args == null ? generator.getGenDepth()
+                            : 144 + (args[0] == Heightmap.Types.WORLD_SURFACE ? waterDepth : 0);
+                    case "getBiome" -> biome;
+                    case "getBlockState" -> {
+                        checked.add(((BlockPos) args[0]).immutable());
+                        yield Blocks.STONE.defaultBlockState();
+                    }
+                    default -> throw new AssertionError(method);
+                });
+        new FeaturePlacer(level, generator).placeWithBiomeCheck(bush, RandomSource.create(847L), origin);
+        return checked;
     }
 
     @Test void surveyDistinguishesRawQuartBlockAndGenerationLookups() {

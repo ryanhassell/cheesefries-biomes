@@ -157,7 +157,7 @@
       "minecraft:glow_lichen",
       "minecraft:trees_sparse_jungle",
       "minecraft:bamboo_light",
-      "minecraft:jungle_bush",
+      "realistic_worldgen:surface_jungle_bush",
       "minecraft:patch_tall_grass_2",
       "minecraft:patch_large_fern",
       "minecraft:flower_warm",
