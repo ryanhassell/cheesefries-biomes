@@ -132,6 +132,26 @@ class BiomePackTests {
         return entities;
     }
 
+    // Both lake variants own the water as well as the roof. Keep the underwater rows
+    // and their costs when the cave climate selects glowworm_lake instead of deep_cave_lake.
+    @Test void glowwormLakeRetainsTheCaveLakeWaterTable() throws IOException {
+        for (Path pack : java.util.List.of(ROOT, ROOT.resolve("resourcepacks/animal_spawns"))) {
+            var folder = pack.resolve(BIOMES);
+            var reference = read(folder.resolve("deep_cave_lake.json")).getAsJsonObject("attributes")
+                    .getAsJsonObject(SPAWNS).getAsJsonObject("argument");
+            var target = read(folder.resolve("glowworm_lake.json")).getAsJsonObject("attributes")
+                    .getAsJsonObject(SPAWNS).getAsJsonObject("argument");
+            var expected = reference.getAsJsonObject("spawns_by_category").getAsJsonArray("underground_water_creature");
+            assertEquals(expected, target.getAsJsonObject("spawns_by_category")
+                    .getAsJsonArray("underground_water_creature"), pack.toString());
+            for (var row : expected) {
+                var id = row.getAsJsonObject().get("type").getAsString();
+                assertEquals(reference.getAsJsonObject("spawn_costs").get(id),
+                        target.getAsJsonObject("spawn_costs").get(id), id);
+            }
+        }
+    }
+
     @Test void enablingMobsOnlyAddsCustomSpawnRowsAndTheirCosts() throws IOException {
         Path custom = ROOT.resolve("resourcepacks/animal_spawns").resolve(BIOMES);
         try (var entries = Files.list(custom)) {

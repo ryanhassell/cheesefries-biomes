@@ -182,7 +182,7 @@
       "minecraft:glow_lichen",
       "minecraft:bamboo_light",
       "minecraft:trees_jungle",
-      "minecraft:jungle_bush",
+      "realistic_worldgen:surface_jungle_bush",
       "minecraft:spore_blossom",
       "minecraft:patch_large_fern",
       "minecraft:flower_warm",

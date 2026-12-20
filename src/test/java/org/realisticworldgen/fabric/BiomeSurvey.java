@@ -9,6 +9,8 @@ import java.net.URISyntaxException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
@@ -18,18 +20,30 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistrationInfo;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.tags.TagLoader;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import org.realisticworldgen.planet.PlanetModel;
 
 /** Headless generator inputs. No game, save, client registries or Fabric callbacks. */
@@ -38,14 +52,28 @@ final class BiomeSurvey {
     final DimensionType overworld;
     private final RegistryOps<JsonElement> ops;
 
-    BiomeSurvey(Path root) throws IOException {
+    // Bootstrap creates the built-in registries but skips the data reload. Without vanilla
+    // tags, grass fails sapling survival and sand and water fail shore material checks.
+    private static boolean tagsLoaded;
+    private static synchronized void bootstrap() throws IOException {
+        if (tagsLoaded) return;
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        var pack = ServerPacksSource.createVanillaPackSource().fullResources();
+        try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(pack))) {
+            var builtins = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+            for (var tags : TagLoader.loadTagsForExistingRegistries(resources, builtins)) tags.apply();
+        }
+        tagsLoaded = true;
+    }
+
+    BiomeSurvey(Path root) throws IOException {
+        bootstrap();
         biomes = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
-        var vanilla = VanillaRegistries.createWorldLookup();
-        overworld = vanilla.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
-        var vanillaOps = vanilla.createSerializationContext(JsonOps.INSTANCE);
-        vanilla.lookupOrThrow(Registries.BIOME).listElements()
+        var registries = withPlacedFeatures(root, VanillaRegistries.createWorldLookup());
+        overworld = registries.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
+        var biomeOps = registries.createSerializationContext(JsonOps.INSTANCE);
+        registries.lookupOrThrow(Registries.BIOME).listElements()
                 .forEach(h -> biomes.register(h.key(), h.value(), RegistrationInfo.BUILT_IN));
         try (var entries = Files.list(root.resolve(BiomePackTests.BIOMES))) {
             for (Path path : entries.filter(p -> p.toString().endsWith(".json")).toList()) {
@@ -56,15 +84,46 @@ final class BiomeSurvey {
                 var attributes = data.getAsJsonObject("attributes");
                 attributes.remove("minecraft:audio/ambient_sounds");
                 attributes.remove("minecraft:visual/ambient_particles");
-                var biome = Biome.DIRECT_CODEC.parse(vanillaOps, data)
+                var biome = Biome.DIRECT_CODEC.parse(biomeOps, data)
                         .getOrThrow(error -> new IllegalArgumentException(id + " " + error));
                 biomes.register(ResourceKey.create(Registries.BIOME, id), biome, RegistrationInfo.BUILT_IN);
             }
         }
+        // The holders above belong to this survey. Bind their tags from the same archive,
+        // including vanilla members before pack additions, on every comparison.
+        var info = new PackLocationInfo("cheesefries_biomes", Component.literal("Biomes"),
+                PackSource.BUILT_IN, Optional.empty());
+        var vanilla = ServerPacksSource.createVanillaPackSource().fullResources();
+        try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA,
+                List.of(vanilla, new PathPackResources(info, root)))) {
+            biomes.bindTags(TagLoader.loadTagsForRegistry(resources, Registries.BIOME,
+                    TagLoader.ElementLookup.fromWritableRegistry(biomes)));
+        }
         biomes.freeze();
-        var others = vanilla.listRegistries().filter(r -> !r.key().equals(Registries.BIOME));
+        var others = registries.listRegistries().filter(r -> !r.key().equals(Registries.BIOME));
         ops = HolderLookup.Provider.create(Stream.concat(others, Stream.of(biomes)))
                 .createSerializationContext(JsonOps.INSTANCE);
+    }
+
+    // Older control jars have no pack-local placed features. Resolve new ones before decoding biome lists.
+    private static HolderLookup.Provider withPlacedFeatures(Path root, HolderLookup.Provider vanilla) throws IOException {
+        var dir = root.resolve("data/realistic_worldgen/worldgen/placed_feature");
+        if (!Files.isDirectory(dir)) return vanilla;
+        var placed = new MappedRegistry<>(Registries.PLACED_FEATURE, Lifecycle.stable());
+        vanilla.lookupOrThrow(Registries.PLACED_FEATURE).listElements()
+                .forEach(h -> placed.register(h.key(), h.value(), RegistrationInfo.BUILT_IN));
+        var featureOps = vanilla.createSerializationContext(JsonOps.INSTANCE);
+        try (var files = Files.list(dir)) {
+            for (var path : files.filter(p -> p.toString().endsWith(".json")).toList()) {
+                var id = Identifier.fromNamespaceAndPath("realistic_worldgen",
+                        path.getFileName().toString().replace(".json", ""));
+                var feature = PlacedFeature.DIRECT_CODEC.parse(featureOps, BiomePackTests.read(path)).getOrThrow();
+                placed.register(ResourceKey.create(Registries.PLACED_FEATURE, id), feature, RegistrationInfo.BUILT_IN);
+            }
+        }
+        placed.freeze();
+        var others = vanilla.listRegistries().filter(r -> !r.key().equals(Registries.PLACED_FEATURE));
+        return HolderLookup.Provider.create(Stream.concat(others, Stream.of(placed)));
     }
 
     PlanetChunkGenerator decode(JsonObject preset) {

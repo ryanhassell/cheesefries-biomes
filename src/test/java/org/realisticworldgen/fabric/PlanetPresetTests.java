@@ -7,20 +7,46 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributeSystem;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.material.FluidState;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.planet.riverform.RiverType.WaterClass;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.realisticworldgen.fabric.BiomePackTests.*;
 
@@ -29,6 +55,142 @@ class PlanetPresetTests {
 
     @BeforeAll static void loadBiomes() throws IOException {
         survey = new BiomeSurvey(ROOT);
+    }
+
+    @Test void surveyRecognizesShoreMaterialsAndWater() {
+        assertAll(
+                () -> assertTrue(Blocks.SAND.defaultBlockState().is(BlockTags.SAND)),
+                () -> assertTrue(Blocks.RED_SAND.defaultBlockState().is(BlockTags.SAND)),
+                () -> assertFalse(Blocks.GRAVEL.defaultBlockState().is(BlockTags.SAND)),
+                () -> assertTrue(Blocks.DIRT.defaultBlockState().is(BlockTags.DIRT)),
+                () -> assertTrue(Blocks.GRASS_BLOCK.defaultBlockState().is(BlockTags.GRASS_BLOCKS)),
+                () -> assertTrue(Blocks.WATER.defaultBlockState().getFluidState().is(FluidTags.WATER)),
+                () -> assertFalse(Blocks.LAVA.defaultBlockState().getFluidState().is(FluidTags.WATER)));
+    }
+
+    @Test void surveyMergesVanillaAndPackBiomeTags() {
+        var family = TagKey.create(Registries.BIOME, Identifier.parse("realistic_worldgen:subterranean_river_family"));
+        var river = survey.biomes.get(Biomes.RIVER).orElseThrow();
+        var beach = survey.biomes.get(Biomes.BEACH).orElseThrow();
+        var cave = survey.biomes.get(Identifier.parse("realistic_worldgen:deep_cave_lake")).orElseThrow();
+        assertAll(
+                () -> assertTrue(river.is(BiomeTags.IS_RIVER)),
+                () -> assertTrue(beach.is(BiomeTags.IS_BEACH)),
+                () -> assertFalse(beach.is(BiomeTags.IS_RIVER)),
+                () -> assertTrue(cave.is(family)),
+                () -> assertFalse(cave.is(BiomeTags.IS_RIVER)),
+                () -> assertEquals(7, survey.biomes.listElements().filter(h -> h.is(BiomeTags.IS_RIVER)).count()));
+    }
+
+    @Test void glowwormLakeOffersGlowSquidWhereTheCaveRuleAdmitsThem() {
+        var lake = survey.biomes.get(Identifier.parse("realistic_worldgen:glowworm_lake")).orElseThrow();
+        var point = new BlockPos(-5723, 73, 354); // SMALL 99, modeled lake water
+        assertTrue(admitsSquid(lake, point, Blocks.WATER, 0));
+        assertFalse(admitsSquid(lake, point, Blocks.WATER, 1));
+        assertFalse(admitsSquid(lake, point, Blocks.STONE, 0));
+        assertFalse(admitsSquid(survey.biomes.get(Biomes.RIVER).orElseThrow(), point, Blocks.WATER, 0));
+
+        var attr = EnvironmentAttributes.NATURAL_MOB_SPAWNS;
+        var spawns = lake.value().getAttributes().applyModifier(attr, attr.defaultValue());
+        var entries = spawns.getMobsToSpawn(MobCategory.UNDERGROUND_WATER_CREATURE).unwrap();
+        assertEquals(1, entries.size());
+        assertSame(EntityTypes.GLOW_SQUID, entries.getFirst().value().type());
+        assertNotNull(spawns.getMobSpawnCost(EntityTypes.GLOW_SQUID));
+    }
+
+    private static boolean admitsSquid(Holder<Biome> biome, BlockPos pos, Block block, int brightness) {
+        var level = (ServerLevelAccessor) Proxy.newProxyInstance(ServerLevelAccessor.class.getClassLoader(),
+                new Class<?>[]{ServerLevelAccessor.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "getBlockState" -> block.defaultBlockState();
+                    case "getRawBrightness" -> brightness;
+                    case "getBiome" -> biome;
+                    default -> throw new AssertionError(method);
+                });
+        return SubterraneanRiver.admitsGlowSquid(level, pos);
+    }
+
+    @Test void jungleBushChecksTheSelectedDrySurfaceOnlyInItsOwnBiomes() throws IOException {
+        var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                .resolve(PRESETS + "medium.json")));
+        generator.validate();
+        var origin = SectionPos.of(new ChunkPos(-3, 7), generator.getMinY() >> 4).origin();
+        var random = RandomSource.create(847L);
+        var soil = new BlockPos(origin.getX() + random.nextInt(16), 143, origin.getZ() + random.nextInt(16));
+        var plains = survey.biomes.get(Identifier.parse("minecraft:plains")).orElseThrow();
+        int vegetation = GenerationStep.Decoration.VEGETAL_DECORATION.ordinal();
+        var jungleBush = Identifier.parse("minecraft:jungle_bush");
+        var targets = List.of("tower_karst", "drowned_tower_karst", "tiankeng", "tepui_talus");
+        assertAll(targets.stream().map(name -> () -> {
+            var biome = survey.biomes.get(Identifier.fromNamespaceAndPath("realistic_worldgen", name)).orElseThrow();
+            var bushes = generator.getBiomeGenerationSettings(biome).features().get(vegetation).stream()
+                    .map(Holder::value).filter(f -> f.feature().is(jungleBush)).toList();
+            assertEquals(1, bushes.size(), name);
+            var bush = bushes.getFirst();
+            var dry = new Surface(Blocks.GRASS_BLOCK, 0);
+            dry.place(generator, bush, origin, biome);
+            assertEquals(Blocks.JUNGLE_LOG, dry.at(soil.above()).getBlock(), name);
+            assertTrue(dry.placed.values().stream().anyMatch(s -> s.is(Blocks.OAK_LEAVES)), name);
+
+            var bare = new Surface(Blocks.STONE, 0);
+            bare.place(generator, bush, origin, biome);
+            assertEquals(List.of(soil), bare.checked, name);
+            assertTrue(bare.placed.isEmpty(), name);
+            var wet = new Surface(Blocks.GRASS_BLOCK, 1);
+            wet.place(generator, bush, origin, biome);
+            assertTrue(wet.checked.isEmpty() && wet.placed.isEmpty(), name + " underwater");
+            var outside = new Surface(Blocks.GRASS_BLOCK, 0);
+            outside.place(generator, bush, origin, plains);
+            assertTrue(outside.checked.isEmpty() && outside.placed.isEmpty(), name + " outside biome");
+        }));
+    }
+
+    // Flat soil with an adjustable water layer. Let the real feature read its own writes.
+    private static final class Surface {
+        private final Block soil;
+        private final int waterDepth;
+        final Map<BlockPos, BlockState> placed = new HashMap<>();
+        final List<BlockPos> checked = new ArrayList<>();
+
+        Surface(Block soil, int waterDepth) {
+            this.soil = soil;
+            this.waterDepth = waterDepth;
+        }
+
+        BlockState at(BlockPos pos) {
+            Block base = pos.getY() < 143 ? Blocks.STONE : pos.getY() == 143 ? soil
+                    : pos.getY() < 144 + waterDepth ? Blocks.WATER : Blocks.AIR;
+            return placed.getOrDefault(pos, base.defaultBlockState());
+        }
+
+        @SuppressWarnings("unchecked")
+        void place(PlanetChunkGenerator generator, PlacedFeature bush, BlockPos origin, Holder<Biome> biome) {
+            var random = RandomSource.create(42L);
+            var level = (WorldGenLevel) Proxy.newProxyInstance(WorldGenLevel.class.getClassLoader(),
+                    new Class<?>[]{WorldGenLevel.class}, (proxy, method, args) -> switch (method.getName()) {
+                        case "getMinY" -> generator.getMinY();
+                        case "getMaxY" -> generator.getMinY() + generator.getGenDepth() - 1;
+                        case "getHeight" -> args == null ? generator.getGenDepth()
+                                : 144 + (args[0] == Heightmap.Types.WORLD_SURFACE ? waterDepth : 0);
+                        case "getBiome" -> biome;
+                        case "getRandom" -> random;
+                        case "scheduleTick", "scheduleUniqueTick" -> null;
+                        case "getBlockState" -> {
+                            var pos = ((BlockPos) args[0]).immutable();
+                            checked.add(pos);
+                            yield at(pos);
+                        }
+                        case "getFluidState" -> at((BlockPos) args[0]).getFluidState();
+                        case "isFluidAtPosition" -> ((Predicate<FluidState>) args[1])
+                                .test(at((BlockPos) args[0]).getFluidState());
+                        case "isStateAtPosition" -> ((Predicate<BlockState>) args[1]).test(at((BlockPos) args[0]));
+                        case "setBlock" -> {
+                            placed.put(((BlockPos) args[0]).immutable(), (BlockState) args[1]);
+                            yield true;
+                        }
+                        default -> throw new AssertionError(method);
+                    });
+            new FeaturePlacer(level, generator).placeWithBiomeCheck(bush, RandomSource.create(847L), origin);
+        }
     }
 
     @Test void surveyDistinguishesRawQuartBlockAndGenerationLookups() {
@@ -110,6 +272,23 @@ class PlanetPresetTests {
             assertFalse(read(ROOT.resolve(BIOMES).resolve(name + ".json"))
                     .getAsJsonObject("effects").has("water_fog_color"), name + " ignored legacy key");
         }));
+    }
+
+    @Test void riverClassesSelectTheirOwnWaterPaletteAcrossPresets() throws IOException {
+        var colors = Map.of(WaterClass.MUDDY, 0xa88a55, WaterClass.CLEAR, 0x2fa6b8,
+                WaterClass.BLACK, 0x5e4326, WaterClass.MILKY, 0xa6d8d4, WaterClass.TURQUOISE, 0x1ee3d3);
+        for (String size : List.of("small", "medium", "large", "very_large")) {
+            var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json"));
+            var source = (PlanetBiomeSource) survey.decode(preset).getBiomeSource();
+            colors.forEach((water, color) -> {
+                var reach = new RiverWaterClasses.Reach(water, false);
+                var open = source.riverFor(reach, false, () -> false);
+                assertTrue(open.is(BiomeTags.IS_RIVER), size + " " + water);
+                assertEquals(color.intValue(), open.value().getWaterColor() & 0xffffff, size + " " + water);
+                assertTrue(source.riverFor(reach, true, () -> false).is(Biomes.FROZEN_RIVER));
+                assertEquals(open, source.riverFor(reach, true, () -> true));
+            });
+        }
     }
 
     @Test void underwaterVisibilityStillScalesWithBaseDistance() {
