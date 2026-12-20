@@ -42,8 +42,10 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.FeatureSorter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -238,10 +240,54 @@ class PlanetPresetTests {
         assertTrue(edge.placed.keySet().stream().allMatch(p -> p.getX() < split));
     }
 
-    @Test void stonyDesertGrassHasItsOwnDecorationStepAcrossPresets() throws IOException {
+    @Test void oasisPadsLeaveShallowReedBedsAndNeighboringWaterClear() throws IOException {
+        var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                .resolve(PRESETS + "small.json")));
+        var oasis = survey.biomes.get(Identifier.parse("realistic_worldgen:oasis")).orElseThrow();
+        var river = survey.biomes.get(Biomes.RIVER).orElseThrow();
+        int step = GenerationStep.Decoration.RAW_GENERATION.ordinal();
+        var features = generator.getBiomeGenerationSettings(oasis).features().get(step);
+        assertEquals(1, features.size());
+        var pads = features.get(0).value();
+        assertTrue(pads.feature().is(Identifier.parse("minecraft:waterlily")));
+        var origin = SectionPos.of(new ChunkPos(-3, 7), generator.getMinY() >> 4).origin();
+        var pool = new Surface(Blocks.MUD, 2);
+        pool.place(generator, pads, origin, oasis);
+        assertEquals(2, pool.placed.size());
+        pool.placed.forEach((pos, state) -> {
+            assertEquals(146, pos.getY());
+            assertTrue(state.is(Blocks.LILY_PAD));
+            assertTrue(pool.at(pos.below()).is(Blocks.WATER));
+        });
+        var flowing = new Surface(Blocks.MUD, 2);
+        var occupied = new Surface(Blocks.MUD, 2);
+        for (var pos : pool.placed.keySet()) {
+            flowing.placed.put(pos.below(), Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 1));
+            occupied.placed.put(pos, Blocks.OAK_LOG.defaultBlockState());
+        }
+        flowing.place(generator, pads, origin, oasis);
+        occupied.place(generator, pads, origin, oasis);
+        assertTrue(flowing.placed.values().stream().noneMatch(s -> s.is(Blocks.LILY_PAD)));
+        assertTrue(occupied.placed.values().stream().allMatch(s -> s.is(Blocks.OAK_LOG)));
+        for (int depth : List.of(0, 1)) {
+            var rim = new Surface(Blocks.MUD, depth);
+            rim.place(generator, pads, origin, oasis);
+            assertTrue(rim.placed.isEmpty());
+        }
+        var outside = new Surface(Blocks.MUD, 2);
+        outside.place(generator, pads, origin, river);
+        assertTrue(outside.placed.isEmpty());
+        var edge = new Surface(Blocks.MUD, 2);
+        var first = pool.placed.keySet().iterator().next();
+        edge.place(generator, pads, origin, pos -> pos.equals(first) ? oasis : river);
+        assertEquals(Map.of(first, Blocks.LILY_PAD.defaultBlockState()), edge.placed);
+    }
+
+    @Test void earlySurfaceDetailsKeepTheirOwnBiomesAndSeedIndicesAcrossPresets() throws IOException {
         // Terrain is built before decoration. A new entry in the vegetation step
         // would shift existing feature indices and therefore their random seeds.
         var desert = survey.biomes.get(Identifier.parse("realistic_worldgen:stony_desert")).orElseThrow();
+        var oasis = survey.biomes.get(Identifier.parse("realistic_worldgen:oasis")).orElseThrow();
         int step = GenerationStep.Decoration.RAW_GENERATION.ordinal();
         for (var size : List.of("small", "medium", "large", "very_large")) {
             var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
@@ -249,10 +295,15 @@ class PlanetPresetTests {
             generator.validate();
             var possible = generator.getBiomeSource().possibleBiomes();
             assertTrue(possible.contains(desert), size);
+            assertTrue(possible.contains(oasis), size);
+            var order = FeatureSorter.buildFeaturesPerStep(List.copyOf(possible),
+                    biome -> generator.getBiomeGenerationSettings(biome).features(), true).get(step);
             for (var biome : possible) {
                 var stages = generator.getBiomeGenerationSettings(biome).features();
                 var entries = stages.size() > step ? stages.get(step).size() : 0;
-                assertEquals(biome == desert ? 1 : 0, entries, size + " " + biome.unwrapKey());
+                int index = biome == desert ? 0 : biome == oasis ? 1 : -1;
+                assertEquals(index < 0 ? 0 : 1, entries, size + " " + biome.unwrapKey());
+                if (index >= 0) assertSame(order.features().get(index), stages.get(step).get(0).value(), size);
             }
         }
     }
