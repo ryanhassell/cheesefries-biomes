@@ -47,8 +47,7 @@
   "effects": {
     "foliage_color": "#c8c4ae",
     "grass_color": "#cdc9b2",
-    "water_color": "#cfe0ea",
-    "water_fog_color": "#c9d3d8"
+    "water_color": "#cfe0ea"
   },
   "features": [
     [],

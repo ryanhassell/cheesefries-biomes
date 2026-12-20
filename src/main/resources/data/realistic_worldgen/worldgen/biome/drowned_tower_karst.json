@@ -130,15 +130,15 @@
       "modifier": "overlay"
     },
     "minecraft:visual/fog_color": "#c2d3da",
-    "minecraft:visual/sky_color": "#8fbcdb"
+    "minecraft:visual/sky_color": "#8fbcdb",
+    "minecraft:visual/water_fog_color": "#1d5478"
   },
   "carvers": [],
   "downfall": 0.95,
   "effects": {
     "foliage_color": "#35912c",
     "grass_color": "#4a9a37",
-    "water_color": "#2e7ba0",
-    "water_fog_color": "#1d5478"
+    "water_color": "#2e7ba0"
   },
   "features": [
     [],

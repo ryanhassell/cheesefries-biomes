@@ -109,15 +109,15 @@
       "argument": 0.26,
       "modifier": "multiply"
     },
-    "minecraft:visual/sky_color": "#93bad6"
+    "minecraft:visual/sky_color": "#93bad6",
+    "minecraft:visual/water_fog_color": "#255c45"
   },
   "carvers": [],
   "downfall": 1.0,
   "effects": {
     "foliage_color": "#2f8a2b",
     "grass_color": "#3f9036",
-    "water_color": "#3b7a63",
-    "water_fog_color": "#255c45"
+    "water_color": "#3b7a63"
   },
   "features": [
     [],

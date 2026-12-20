@@ -1,12 +1,16 @@
 package org.realisticworldgen.fabric;
 
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,6 +21,37 @@ class PlanetPresetTests {
 
     @BeforeAll static void loadBiomes() throws IOException {
         survey = new BiomeSurvey(ROOT);
+    }
+
+    @Test void waterFogColorsReachTheMinecraftAttribute() {
+        var colors = Map.of(
+                "drowned_tower_karst", "#1d5478", "tower_karst", "#2f6b52",
+                "tepui_summit", "#2c4e57", "tepui_wall", "#2c4e57",
+                "tepui_talus", "#255c45", "salar", "#c9d3d8");
+        var color = EnvironmentAttributes.WATER_FOG_COLOR;
+        assertAll(colors.entrySet().stream().map(entry -> () -> {
+            String name = entry.getKey();
+            var biome = survey.biomes.getValue(Identifier.fromNamespaceAndPath("realistic_worldgen", name));
+            var attributes = biome.getAttributes();
+            var expected = color.valueCodec().parse(JsonOps.INSTANCE, new JsonPrimitive(entry.getValue())).getOrThrow();
+            assertEquals(expected, attributes.applyModifier(color, color.defaultValue()), name);
+            assertFalse(attributes.contains(EnvironmentAttributes.WATER_FOG_START_DISTANCE), name);
+            assertFalse(attributes.contains(EnvironmentAttributes.WATER_FOG_END_DISTANCE), name);
+            assertFalse(read(ROOT.resolve(BIOMES).resolve(name + ".json"))
+                    .getAsJsonObject("effects").has("water_fog_color"), name + " ignored legacy key");
+        }));
+    }
+
+    @Test void underwaterVisibilityStillScalesWithBaseDistance() {
+        var end = EnvironmentAttributes.WATER_FOG_END_DISTANCE;
+        var multipliers = Map.of("blackwater_river", 0.4f, "glacial_flour_lakes", 0.3f,
+                "meltwater_river", 0.3f, "muddy_river", 0.5f, "peat_bog", 0.55f);
+        multipliers.forEach((name, factor) -> {
+            var biome = survey.biomes.getValue(Identifier.fromNamespaceAndPath("realistic_worldgen", name));
+            for (float base : new float[]{48, 96}) {
+                assertEquals(base * factor, biome.getAttributes().applyModifier(end, base), 0.0001f, name);
+            }
+        });
     }
 
     @Test void overridesOnlyAddTheNamedSlotsRecognizedByWorldgen() throws IOException {
