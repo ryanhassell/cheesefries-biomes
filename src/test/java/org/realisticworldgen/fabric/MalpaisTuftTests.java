@@ -84,6 +84,26 @@ class MalpaisTuftTests {
         assertFalse(MalpaisTufts.dryFlow(null));
     }
 
+    @Test void dryGrassAcrossTheBiomeEdgeDoesNotSuppressTheFlow() {
+        var g = new Patch(847, -16);
+        // Seed 847 in chunk (-1, 0) samples these columns on rows 1, 8 and 11.
+        var existing = new BlockPos(-10, 81, 1);
+        var target = new BlockPos(-13, 81, 8);
+        var spare = new BlockPos(-8, 81, 11);
+        for (var p : new BlockPos[]{existing, target, spare})
+            g.set(p.getX(), 80, p.getZ(), Blocks.COARSE_DIRT.defaultBlockState());
+        g.cells.put(existing, Blocks.SHORT_DRY_GRASS.defaultBlockState());
+
+        g.scatter(); // Same habitat throughout, so the first tuft still counts.
+        assertNull(g.tuft);
+        MalpaisTufts.Habitat flow = (x, y, z) -> z >= 6;
+        MalpaisTufts.scatter(g, g, -16, 0, flow, (p, grass) -> true);
+        assertEquals(target, g.tuft);
+        MalpaisTufts.scatter(g, g, -16, 0, flow, (p, grass) -> true);
+        assertTrue(g.cells.get(existing).is(Blocks.SHORT_DRY_GRASS));
+        assertTrue(g.get(spare.getX(), 81, spare.getZ()).isAir());
+    }
+
     @Test void emptySoilAtBasaltMarginsOnly() {
         var g = new Patch(847, -16);
         for (int x = -15; x < -1; x++) for (int z = 1; z <= 14; z += 2)

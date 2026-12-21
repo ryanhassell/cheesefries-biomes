@@ -53,7 +53,9 @@ public final class MalpaisTufts {
             int y = g.top(x, z);
             if (y < g.minY() + 2 || y + 3 >= g.maxY()) continue;
             var floor = g.get(x, y, z);
-            if (floor.is(Blocks.SHORT_DRY_GRASS)) return;
+            // Only a tuft rooted in this habitat can consume its one placement.
+            if (floor.is(Blocks.SHORT_DRY_GRASS) && habitat.contains(x, y, z)
+                    && habitat.contains(x, y - 1, z)) return;
             if (!floor.is(Blocks.COARSE_DIRT)
                     || !basalt(g.get(x, y - 1, z)) || !g.get(x, y + 1, z).is(Blocks.AIR)
                     || !g.get(x, y + 2, z).is(Blocks.AIR) || g.boxed(x, y, z) || g.boxed(x, y + 1, z)
