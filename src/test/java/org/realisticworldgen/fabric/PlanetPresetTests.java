@@ -432,6 +432,62 @@ class PlanetPresetTests {
         }
     }
 
+    @Test void blueHolePicklesStayOnSubmergedCoralInsideTheOpening() throws IOException {
+        var generator = survey.decode(read(ROOT.resolve("resourcepacks/planet_presets")
+                .resolve(PRESETS + "small.json")));
+        var hole = survey.biomes.get(Identifier.parse("realistic_worldgen:blue_hole")).orElseThrow();
+        var ocean = survey.biomes.get(Biomes.WARM_OCEAN).orElseThrow();
+        var origin = SectionPos.of(new ChunkPos(-46, 208), generator.getMinY() >> 4).origin();
+        var pickle = generator.getBiomeGenerationSettings(hole).features()
+                .get(GenerationStep.Decoration.RAW_GENERATION.ordinal()).get(1).value();
+        assertTrue(pickle.feature().is(Identifier.parse("minecraft:sea_pickle")));
+        int splitQuart = (origin.getX() + 8) >> 2;
+        var boundary = BiomeSurvey.Lookup.create(847L, generator.getMinY(), generator.getGenDepth(),
+                (x, y, z) -> x < splitQuart ? hole : ocean).manager();
+        for (var coral : List.of(Blocks.BRAIN_CORAL_BLOCK, Blocks.TUBE_CORAL_BLOCK,
+                Blocks.FIRE_CORAL_BLOCK, Blocks.HORN_CORAL_BLOCK)) {
+            var bed = new Surface(coral, 4);
+            bed.place(generator, pickle, origin, hole);
+            assertFalse(bed.placed.isEmpty());
+            assertTrue(bed.placed.size() <= 12);
+            bed.placed.forEach((p, state) -> {
+                assertTrue(state.is(Blocks.SEA_PICKLE));
+                assertTrue(state.getFluidState().isSource());
+                assertTrue(state.getLightEmission() > 0);
+                assertEquals(144, p.getY());
+                assertEquals(ChunkPos.pack(origin), ChunkPos.pack(p));
+            });
+            var outside = new Surface(coral, 4);
+            outside.place(generator, pickle, origin, ocean);
+            assertTrue(outside.placed.isEmpty());
+            var edge = new Surface(coral, 4);
+            edge.place(generator, pickle, origin, boundary::getBiome);
+            assertFalse(edge.placed.isEmpty());
+            assertTrue(edge.placed.keySet().stream().allMatch(p -> boundary.getBiome(p) == hole));
+        }
+        for (var other : List.of(Blocks.CALCITE, Blocks.STONE, Blocks.DEAD_BRAIN_CORAL_BLOCK, Blocks.SAND)) {
+            var bed = new Surface(other, 4);
+            bed.place(generator, pickle, origin, hole);
+            assertTrue(bed.placed.isEmpty());
+        }
+        for (int depth : List.of(0, 1, 2, 12, 13)) {
+            var bed = new Surface(Blocks.FIRE_CORAL_BLOCK, depth);
+            bed.place(generator, pickle, origin, hole);
+            assertEquals(depth == 2 || depth == 12, !bed.placed.isEmpty());
+        }
+        for (var obstacle : List.of(Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 1),
+                Blocks.KELP.defaultBlockState(), Blocks.CHEST.defaultBlockState(), Blocks.SEAGRASS.defaultBlockState())) {
+            for (int y : List.of(144, 145)) {
+                var bed = new Surface(Blocks.BRAIN_CORAL_BLOCK, 4);
+                for (var p : BlockPos.betweenClosed(origin.atY(y), origin.atY(y).offset(15, 0, 15)))
+                    bed.placed.put(p.immutable(), obstacle);
+                var before = Map.copyOf(bed.placed);
+                bed.place(generator, pickle, origin, hole);
+                assertEquals(before, bed.placed);
+            }
+        }
+    }
+
     @Test void surfaceDetailsKeepTheirOwnBiomesAndSeedIndicesAcrossPresets() throws IOException {
         // Terrain is built before decoration. A new entry in the vegetation step
         // would shift existing feature indices and therefore their random seeds.
@@ -465,7 +521,12 @@ class PlanetPresetTests {
                 var entries = stages.size() > step ? stages.get(step).size() : 0;
                 int index = biome == desert ? 0 : biome == oasis ? 1 : biome == tundra ? 2
                         : biome == hole ? 3 : -1;
-                assertEquals(index < 0 ? 0 : 1, entries, size + " " + biome.unwrapKey());
+                assertEquals(biome == hole ? 2 : index < 0 ? 0 : 1, entries, size + " " + biome.unwrapKey());
+                if (biome == hole) {
+                    assertTrue(stages.get(step).get(0).is(Identifier.parse("realistic_worldgen:blue_hole_seagrass")));
+                    assertTrue(stages.get(step).get(1).is(Identifier.parse("realistic_worldgen:blue_hole_pickles")));
+                    assertSame(order.features().get(4), stages.get(step).get(1).value(), size);
+                }
                 if (index >= 0) assertSame(order.features().get(index), stages.get(step).get(0).value(), size);
             }
         }
