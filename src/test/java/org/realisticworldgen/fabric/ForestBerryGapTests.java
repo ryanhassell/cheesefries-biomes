@@ -6,8 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -31,6 +34,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.realisticworldgen.fabric.BiomePackTests.*;
 
 class ForestBerryGapTests {
+    private static final ResourceKey<Biome> THAW = ResourceKey.create(Registries.BIOME,
+            Identifier.parse("realistic_worldgen:thermokarst"));
     static final PlanetConfig CONFIG = PlanetConfig.Size.SMALL.config();
     static final Ecoregions.Region WOOD = region(Ecoregions.Zone.COOL_WOODLAND, 2);
 
@@ -41,7 +46,7 @@ class ForestBerryGapTests {
     @Test void actualWoodsAndVanillaBerryRefusals() throws IOException {
         var survey = new BiomeSurvey(ROOT);
         var allowed = Set.of(Biomes.FOREST, Biomes.BIRCH_FOREST, Biomes.FLOWER_FOREST,
-                Biomes.OLD_GROWTH_BIRCH_FOREST, Biomes.WINDSWEPT_FOREST);
+                Biomes.OLD_GROWTH_BIRCH_FOREST, Biomes.WINDSWEPT_FOREST, THAW);
         assertEquals(Biomes.BIRCH_FOREST, EcoregionBiomes.of(WOOD));
         assertEquals(Biomes.FOREST, EcoregionBiomes.of(region(Ecoregions.Zone.COOL_FOREST, 2)));
         assertEquals(Biomes.WINDSWEPT_FOREST, EcoregionBiomes.of(region(Ecoregions.Zone.MONTANE_WOODLAND, 2)));
@@ -60,8 +65,15 @@ class ForestBerryGapTests {
                 Biomes.OLD_GROWTH_SPRUCE_TAIGA), berries);
         for (var size : List.of("small", "medium", "large", "very_large")) {
             var preset = ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json");
-            var source = survey.decode(read(preset)).getBiomeSource();
+            var settings = read(preset);
+            var source = survey.decode(settings).getBiomeSource();
             for (var key : allowed) assertTrue(source.possibleBiomes().contains(survey.biomes.get(key).orElseThrow()));
+            var slots = settings.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld")
+                    .getAsJsonObject("generator").getAsJsonObject("biome_source");
+            assertNotNull(slots.remove("thermokarst"));
+            var legacy = survey.decode(settings);
+            legacy.validate();
+            assertFalse(legacy.getBiomeSource().possibleBiomes().contains(survey.biomes.get(THAW).orElseThrow()));
         }
     }
 
@@ -141,6 +153,55 @@ class ForestBerryGapTests {
         for (int h = 0; h < 6; h++)
             plot.setBlockState(foot.above(h), Blocks.SPRUCE_LOG.defaultBlockState(), 0);
         plot.setBlockState(foot.above(6), crown, 0);
+        return plot;
+    }
+
+    @Test void thawGapsNeedLivingSpruceAndDryBorealSoil() throws IOException {
+        var survey = new BiomeSurvey(ROOT);
+        var key = ResourceKey.create(Registries.BLOCK, Identifier.parse("realistic_worldgen:frozen_peat"));
+        var peat = Holder.Reference.createStandAlone(BuiltInRegistries.BLOCK, key);
+        assertTrue(ForestBerryGaps.thawSoil(Blocks.PODZOL.defaultBlockState(), peat));
+        assertFalse(ForestBerryGaps.thawSoil(Blocks.MUD.defaultBlockState(), peat));
+        assertFalse(ForestBerryGaps.thawSoil(Blocks.PODZOL.defaultBlockState(), Blocks.ICE.builtInRegistryHolder()));
+        var stand = new ForestBerryGaps.Stand(144, region(Ecoregions.Zone.BOREAL_TAIGA, 1));
+        var leaves = Blocks.SPRUCE_LEAVES.defaultBlockState().setValue(BlockStateProperties.DISTANCE, 1);
+        var first = thaw(survey, leaves).run(847, stand);
+        assertTrue(first.size() >= 3 && first.size() <= 12);
+        assertTrue(first.containsValue(3));
+        assertEquals(first, thaw(survey, leaves).run(847, stand));
+        assertEquals(first, thaw(survey, leaves).run(847,
+                new ForestBerryGaps.Stand(144, region(Ecoregions.Zone.BOREAL_CLOSED, 1))));
+        for (var crown : List.of(Blocks.AIR.defaultBlockState(), Blocks.OAK_LEAVES.defaultBlockState(),
+                leaves.setValue(BlockStateProperties.PERSISTENT, true)))
+            assertTrue(thaw(survey, crown).run(847, stand).isEmpty());
+
+        var plot = thaw(survey, leaves);
+        for (var zone : List.of(Ecoregions.Zone.BOREAL_OPEN, Ecoregions.Zone.BOREAL_STEPPE, Ecoregions.Zone.MARSH))
+            assertTrue(plot.run(847, new ForestBerryGaps.Stand(144, region(zone, 1))).isEmpty());
+        assertTrue(plot.run(847, new ForestBerryGaps.Stand(147, stand.region())).isEmpty());
+        assertTrue(plot.run(847).isEmpty());
+        var local = survey.biomes.get(THAW).orElseThrow();
+        var taiga = survey.biomes.get(Biomes.TAIGA).orElseThrow();
+        plot.fillBiomes((x, y, z) -> x < plot.x0 + 4 ? taiga : local);
+        assertTrue(plot.run(847, stand).isEmpty());
+        for (var block : List.of(Blocks.WATER, Blocks.MUD, Blocks.COARSE_DIRT, Blocks.GRASS_BLOCK)) {
+            var bank = thaw(survey, leaves);
+            for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z++)
+                bank.setBlockState(new BlockPos(bank.x0 + x, 144, z), block.defaultBlockState(), 0);
+            assertTrue(bank.run(847, stand).isEmpty());
+        }
+        var built = thaw(survey, leaves);
+        built.setBlockState(new BlockPos(built.x0 + 6, 145, 6), Blocks.SPRUCE_PLANKS.defaultBlockState(), 0);
+        assertTrue(built.run(847, stand).isEmpty());
+    }
+
+    private static Plot thaw(BiomeSurvey survey, BlockState leaves) {
+        var plot = montane(survey, Blocks.AIR.defaultBlockState());
+        var wood = survey.biomes.get(THAW).orElseThrow();
+        plot.fillBiomes((x, y, z) -> wood);
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++)
+            plot.setBlockState(new BlockPos(plot.x0 + x, 144, z), Blocks.PODZOL.defaultBlockState(), 0);
+        plot.setBlockState(new BlockPos(plot.x0 + 2, 148, 8), leaves, 0);
         return plot;
     }
 
@@ -236,7 +297,8 @@ class ForestBerryGapTests {
             if (writes != null) {
                 assertTrue(state.is(Blocks.SWEET_BERRY_BUSH));
                 assertTrue(getBlockState(p).is(Blocks.AIR));
-                assertTrue(getBlockState(p.below()).is(Blocks.GRASS_BLOCK));
+                var soil = getBiome(p.getX(), p.getY(), p.getZ()).is(THAW) ? Blocks.PODZOL : Blocks.GRASS_BLOCK;
+                assertTrue(getBlockState(p.below()).is(soil));
                 assertEquals(145, p.getY());
                 int dx = p.getX() - x0 - 1, dz = p.getZ() - z0 - 8;
                 assertTrue(dx * dx + dz * dz >= 16 && dx * dx + dz * dz <= 100);

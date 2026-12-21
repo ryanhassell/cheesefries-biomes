@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -23,8 +24,10 @@ import org.realisticworldgen.planet.Ecoregions;
 import org.realisticworldgen.planet.Noise;
 import org.realisticworldgen.planet.PlanetConfig;
 
-/** SV-F2. Harvestable berries in sunlit deciduous and montane clearings, after all tree spill has settled. */
+/** SV-F2. Harvestable berries in sunlit woodland clearings, after all tree spill has settled. */
 final class ForestBerryGaps {
+    private static final Identifier THAW = Identifier.parse("realistic_worldgen:thermokarst");
+    private static final Identifier PEAT = Identifier.parse("realistic_worldgen:frozen_peat");
     private static final TagKey<Biome> GAPS = TagKey.create(Registries.BIOME,
             Identifier.parse("cheesefries_biomes:berry_clearings"));
 
@@ -104,7 +107,7 @@ final class ForestBerryGaps {
         if (key < 0 || !chunk.getAllStarts().isEmpty()) return;
         for (var refs : chunk.getAllReferences().values()) if (!refs.isEmpty()) return;
 
-        List<BlockPos> lowland = null, montane = null;
+        List<BlockPos> lowland = null, montane = null, boreal = null;
         for (int attempt = 0; attempt < 4; attempt++) {
             long shape = Noise.mix(key + attempt);
             int x = cell.getMinBlockX() + 4 + (int) (shape & 7);
@@ -116,10 +119,13 @@ final class ForestBerryGaps {
             var center = new BlockPos(x, y, z);
             if (!open(chunk, center, biome)) continue;
             boolean upland = biome.is(Biomes.WINDSWEPT_FOREST);
-            if (upland) {
-                if (montane == null) montane = trunks(chunk, true);
-            } else if (lowland == null) lowland = trunks(chunk, false);
-            var trunks = upland ? montane : lowland;
+            boolean thaw = biome.is(THAW);
+            if (thaw) {
+                if (boreal == null) boreal = trunks(chunk, biome);
+            } else if (upland) {
+                if (montane == null) montane = trunks(chunk, biome);
+            } else if (lowland == null) lowland = trunks(chunk, null);
+            var trunks = thaw ? boreal : upland ? montane : lowland;
             if (trunks.isEmpty()) continue;
             if (!gap(center, trunks)) continue;
             var sites = new ArrayList<BlockPos>(12);
@@ -142,7 +148,9 @@ final class ForestBerryGaps {
             var stand = sample.at(x, z);
             if (upland && (stand.region().zone() != Ecoregions.Zone.MONTANE_WOODLAND
                     || stand.region().band() < 2)) continue;
-            if (Noise.unit(key ^ 0x71eL) >= weight(stand.region()) || Math.abs(y - stand.ground()) > 1) return;
+            if (thaw && !woodedThaw(stand.region())) continue;
+            if (!thaw && Noise.unit(key ^ 0x71eL) >= weight(stand.region())) return;
+            if (Math.abs(y - stand.ground()) > 1) return;
             for (var p : sites) if (Math.abs(p.getY() - stand.ground()) > 1) return;
             for (var p : sites) {
                 double roll = Noise.unit(shape ^ 0x59416765L ^ ((p.getX() - x) * 5 + p.getZ() - z));
@@ -158,13 +166,30 @@ final class ForestBerryGaps {
         return p.getY() > chunk.getMinY() && p.getY() < chunk.getMaxY()
                 && chunk.getBiome(p.getX(), p.getY(), p.getZ()) == biome
                 && chunk.getBiome(p.getX(), p.getY() + 1, p.getZ()) == biome
-                && chunk.getBlockState(p).is(Blocks.GRASS_BLOCK) && chunk.getBlockState(p).is(BlockTags.SUPPORTS_VEGETATION)
-                && chunk.getBlockState(p.below()).is(Blocks.DIRT)
+                && soil(chunk, p, biome) && chunk.getBlockState(p).is(BlockTags.SUPPORTS_VEGETATION)
                 && chunk.getBlockState(p.above()).is(Blocks.AIR);
     }
 
-    private static List<BlockPos> trunks(ChunkAccess chunk, boolean upland) {
-        if (upland && (chunk.getInhabitedTime() != 0 || !chunk.getBlockEntitiesPos().isEmpty())) return List.of();
+    private static boolean woodedThaw(Ecoregions.Region region) {
+        return region.band() == 1 && switch (region.zone()) {
+            case BOREAL_TAIGA, BOREAL_CLOSED, BOREAL_OLD_GROWTH -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean soil(ChunkAccess chunk, BlockPos p, Holder<Biome> biome) {
+        var floor = chunk.getBlockState(p);
+        var under = chunk.getBlockState(p.below());
+        if (biome.is(THAW)) return thawSoil(floor, under.getBlock().builtInRegistryHolder());
+        return floor.is(Blocks.GRASS_BLOCK) && under.is(Blocks.DIRT);
+    }
+
+    static boolean thawSoil(BlockState floor, Holder<Block> under) {
+        return floor.is(Blocks.PODZOL) && (under.is(PEAT) || under.is(Blocks.DIRT.builtInRegistryHolder()));
+    }
+
+    private static List<BlockPos> trunks(ChunkAccess chunk, Holder<Biome> required) {
+        if (required != null && (chunk.getInhabitedTime() != 0 || !chunk.getBlockEntitiesPos().isEmpty())) return List.of();
         var logs = new ArrayList<BlockPos>();
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
         for (int x = x0; x < x0 + 16; x++) for (int z = z0; z < z0 + 16; z++) {
@@ -172,21 +197,40 @@ final class ForestBerryGaps {
             if (y <= chunk.getMinY()) continue;
             var top = new BlockPos(x, y, z);
             var log = chunk.getBlockState(top);
-            if (upland) {
+            if (required != null) {
                 // A cabin, deck or fenced yard is not a forest gap. Check during the existing trunk scan.
                 if (log.is(BlockTags.PLANKS) || log.is(BlockTags.FENCES) || log.is(BlockTags.SLABS)
                         || log.is(BlockTags.STAIRS) || log.hasBlockEntity()) return List.of();
                 if ((!log.is(Blocks.SPRUCE_LOG) && !log.is(Blocks.OAK_LOG)) || y >= chunk.getMaxY()
-                        || !chunk.getBiome(x, y, z).is(Biomes.WINDSWEPT_FOREST)) continue;
+                        || chunk.getBiome(x, y, z) != required) continue;
+                if (required.is(THAW)) {
+                    if (log.is(Blocks.SPRUCE_LOG) && log.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y
+                            && chunk.getBlockState(top.below()).is(Blocks.SPRUCE_LOG)
+                            && chunk.getBiome(x, y - 1, z) == required && spruceCrown(chunk, top, required)) logs.add(top);
+                    continue;
+                }
                 var leaves = chunk.getBlockState(top.above());
                 if (!leaves.is(log.is(Blocks.SPRUCE_LOG) ? Blocks.SPRUCE_LEAVES : Blocks.OAK_LEAVES)
                         || leaves.getValue(BlockStateProperties.PERSISTENT)) continue;
             }
-            if ((upland || log.is(Blocks.OAK_LOG) || log.is(Blocks.BIRCH_LOG))
+            if ((required != null || log.is(Blocks.OAK_LOG) || log.is(Blocks.BIRCH_LOG))
                     && log.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y
                     && chunk.getBlockState(top.below()).is(log.getBlock())) logs.add(top);
         }
         return logs;
+    }
+
+    // ThermokarstBlocks hangs foliage around the leaning axis, often below a bare tip.
+    private static boolean spruceCrown(ChunkAccess chunk, BlockPos top, Holder<Biome> biome) {
+        for (int h = 0; h <= 2; h++) for (var side : Direction.Plane.HORIZONTAL) {
+            var p = top.below(h).relative(side);
+            if ((p.getX() >> 4) != chunk.getPos().x() || (p.getZ() >> 4) != chunk.getPos().z()
+                    || p.getY() < chunk.getMinY()) continue;
+            var leaf = chunk.getBlockState(p);
+            if (leaf.is(Blocks.SPRUCE_LEAVES) && !leaf.getValue(BlockStateProperties.PERSISTENT)
+                    && chunk.getBiome(p.getX(), p.getY(), p.getZ()) == biome) return true;
+        }
+        return false;
     }
 
     private static boolean gap(BlockPos p, List<BlockPos> trunks) {
