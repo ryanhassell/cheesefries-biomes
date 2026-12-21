@@ -16,7 +16,7 @@ import org.realisticworldgen.fabric.HeatherBlock.Stage;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HeatherBloomTests {
-    @Test void renewOneStemAndOnlyOfferNectarInFlower() throws Exception {
+    @Test void onlyGreenHeatherNeedsBoneMealAndBothBloomingStagesOfferNectar() throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         var data = BiomePackTests.read(BiomePackTests.ROOT.resolve(
@@ -28,16 +28,16 @@ class HeatherBloomTests {
 
         for (var stage : Stage.values()) {
             var stem = plant(stage, true);
-            assertEquals(stage == Stage.FLOWERING, HeatherBloom.nectar(stem));
+            // Both OLD and FLOWERING display heather_flowering, including on saved moors.
+            assertEquals(stage == Stage.OLD || stage == Stage.FLOWERING, HeatherBloom.nectar(stem), stage.name());
             assertNull(HeatherBloom.next(stem, BonemealSource.MOB));
             var disabled = plant(stage, false);
             assertFalse(HeatherBloom.nectar(disabled));
             assertNull(HeatherBloom.next(disabled, BonemealSource.INTERACTION));
             var next = HeatherBloom.next(stem, BonemealSource.INTERACTION);
             switch (stage) {
-                case OLD -> assertEquals(Stage.GREEN, next);
                 case GREEN -> assertEquals(Stage.FLOWERING, next);
-                case FLOWERING -> assertNull(next);
+                case OLD, FLOWERING -> assertNull(next, stage.name());
             }
         }
         assertFalse(HeatherBloom.nectar(Blocks.FERN.defaultBlockState()));
