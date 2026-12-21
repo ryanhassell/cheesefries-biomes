@@ -126,7 +126,8 @@
     ],
     [
       "minecraft:freeze_top_layer",
-      "realistic_worldgen:prairie_bank_cane"
+      "realistic_worldgen:prairie_bank_cane",
+      "realistic_worldgen:prairie_frog_pads"
     ]
   ],
   "has_precipitation": true,

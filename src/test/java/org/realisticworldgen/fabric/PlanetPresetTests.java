@@ -49,8 +49,10 @@ import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.FeatureSorter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
@@ -252,7 +254,7 @@ class PlanetPresetTests {
         var origin = SectionPos.of(new ChunkPos(-3, 7), generator.getMinY() >> 4).origin();
         var features = generator.getBiomeGenerationSettings(prairie).features()
                 .get(GenerationStep.Decoration.TOP_LAYER_MODIFICATION.ordinal());
-        assertEquals(2, features.size());
+        assertEquals(3, features.size());
         assertTrue(features.get(0).is(Identifier.parse("minecraft:freeze_top_layer")));
         var cane = features.get(1).value();
         assertTrue(cane.feature().is(Identifier.parse("minecraft:sugar_cane")));
@@ -291,6 +293,72 @@ class PlanetPresetTests {
         outside.placed.put(root.below().east(), Blocks.WATER.defaultBlockState());
         outside.place(generator, cane, origin, plains);
         assertEquals(1, outside.placed.size());
+    }
+
+    @Test void prairieFrogPadsRequireOpenTwoDeepMudPonds() throws IOException {
+        var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + "small.json"));
+        var generator = survey.decode(preset);
+        var prairie = survey.biomes.get(Identifier.parse("realistic_worldgen:prairie_potholes")).orElseThrow();
+        var plains = survey.biomes.get(Biomes.PLAINS).orElseThrow();
+        var origin = SectionPos.of(new ChunkPos(-3, 7), generator.getMinY() >> 4).origin();
+        var feature = generator.getBiomeGenerationSettings(prairie).features()
+                .get(GenerationStep.Decoration.TOP_LAYER_MODIFICATION.ordinal()).get(2);
+        assertTrue(feature.is(Identifier.parse("realistic_worldgen:prairie_frog_pads")));
+        var pads = feature.value();
+        var pond = new Surface(Blocks.MUD, 2);
+        pond.place(generator, pads, origin, prairie);
+        assertFalse(pond.placed.isEmpty());
+        assertTrue(pond.placed.size() <= 4);
+        pond.placed.forEach((pos, state) -> {
+            assertEquals(146, pos.getY());
+            assertEquals(ChunkPos.pack(origin), ChunkPos.pack(pos));
+            assertTrue(state.is(Blocks.LILY_PAD));
+            assertTrue(state.is(BlockTags.FROG_PREFER_JUMP_TO));
+            assertTrue(pond.at(pos.above()).isAir() && pond.at(pos.above(2)).isAir());
+        });
+        // The same pond across a prairie/plains seam. Test the target after scattering.
+        var edge = new Surface(Blocks.MUD, 2);
+        var random = RandomSource.create(847L);
+        var first = origin.atY(146).offset(random.nextInt(16), 0, random.nextInt(16));
+        edge.place(generator, pads, origin, p -> p.equals(first) ? prairie : plains);
+        assertEquals(Map.of(first, Blocks.LILY_PAD.defaultBlockState()), edge.placed);
+        // Seagrass can spread from the next chunk before or after the pad.
+        // Keep the same landing spots and leave the submerged plants intact.
+        for (boolean tall : List.of(false, true)) {
+            var planted = new Surface(Blocks.MUD, 2);
+            for (var p : pond.placed.keySet()) {
+                planted.placed.put(p.below(2), (tall ? Blocks.TALL_SEAGRASS : Blocks.SEAGRASS).defaultBlockState());
+                if (tall) planted.placed.put(p.below(), Blocks.TALL_SEAGRASS.defaultBlockState()
+                        .setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER));
+            }
+            var before = Map.copyOf(planted.placed);
+            planted.place(generator, pads, origin, prairie);
+            before.forEach((p, state) -> assertSame(state, planted.placed.remove(p)));
+            assertEquals(pond.placed, planted.placed);
+        }
+        var outside = new Surface(Blocks.MUD, 2);
+        outside.place(generator, pads, origin, plains);
+        assertTrue(outside.placed.isEmpty());
+        for (var other : List.of(new Surface(Blocks.MUD, 0), new Surface(Blocks.MUD, 1),
+                new Surface(Blocks.MUD, 3), new Surface(Blocks.SAND, 2), new Surface(Blocks.STONE, 2))) {
+            other.place(generator, pads, origin, prairie);
+            assertTrue(other.placed.isEmpty());
+        }
+        for (int y : List.of(144, 145, 146, 147, 148)) {
+            for (var obstacle : List.of(Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 1),
+                    Blocks.ICE.defaultBlockState(), Blocks.KELP.defaultBlockState(),
+                    Blocks.FROGSPAWN.defaultBlockState(), Blocks.CHEST.defaultBlockState())) {
+                var blocked = new Surface(Blocks.MUD, 2);
+                for (var pos : BlockPos.betweenClosed(origin.atY(y), origin.atY(y).offset(15, 0, 15)))
+                    blocked.placed.put(pos.immutable(), obstacle);
+                var before = Map.copyOf(blocked.placed);
+                blocked.place(generator, pads, origin, prairie);
+                assertEquals(before, blocked.placed);
+            }
+        }
+        preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld")
+                .getAsJsonObject("generator").getAsJsonObject("biome_source").remove("prairie_potholes");
+        assertFalse(survey.decode(preset).getBiomeSource().possibleBiomes().contains(prairie));
     }
 
     @Test void oasisPadsLeaveShallowReedBedsAndNeighboringWaterClear() throws IOException {
@@ -511,11 +579,12 @@ class PlanetPresetTests {
             var sorted = FeatureSorter.buildFeaturesPerStep(List.copyOf(possible),
                     biome -> generator.getBiomeGenerationSettings(biome).features(), true);
             var order = sorted.get(step);
-            // Appending cane after freeze_top_layer keeps the existing surface seed.
+            // Pads come last so freeze_top_layer and cane retain their existing seeds.
             var bank = generator.getBiomeGenerationSettings(prairie).features().get(top);
-            assertEquals(2, sorted.get(top).features().size(), size);
-            assertSame(bank.get(0).value(), sorted.get(top).features().get(0), size);
-            assertSame(bank.get(1).value(), sorted.get(top).features().get(1), size);
+            assertEquals(3, sorted.get(top).features().size(), size);
+            assertEquals(3, bank.size(), size);
+            for (int i = 0; i < bank.size(); i++)
+                assertSame(bank.get(i).value(), sorted.get(top).features().get(i), size);
             for (var biome : possible) {
                 var stages = generator.getBiomeGenerationSettings(biome).features();
                 var entries = stages.size() > step ? stages.get(step).size() : 0;
