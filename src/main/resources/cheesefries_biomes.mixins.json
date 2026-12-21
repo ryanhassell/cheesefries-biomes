@@ -3,6 +3,6 @@
   "package": "org.realisticworldgen.biomes.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": ["DeltaBankMixin", "SteppeShelterMixin", "BlockFieldRamMixin", "BoulderLichenMixin", "MalpaisTuftMixin",
-    "BeaverFellingMixin", "ProteaPollinationMixin", "HeatherBonemealMixin", "TepuiRosetteBonemealMixin"],
+    "BeaverFellingMixin", "ProteaPollinationMixin", "HeatherBonemealMixin", "TepuiRosetteBonemealMixin", "ShelfBearMixin"],
   "injectors": {"defaultRequire": 1}
 }
