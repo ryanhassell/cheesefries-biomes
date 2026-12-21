@@ -11,7 +11,8 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "org.realisticworldgen.fabric.CheesefriesBiomes"
+      "org.realisticworldgen.fabric.CheesefriesBiomes",
+      "org.realisticworldgen.fabric.ForestMushrooms"
     ],
     "client": [
       "org.realisticworldgen.biomes.client.BubbleLakeVoice"

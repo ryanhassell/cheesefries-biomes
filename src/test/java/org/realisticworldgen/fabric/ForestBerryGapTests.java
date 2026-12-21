@@ -1,0 +1,204 @@
+package org.realisticworldgen.fabric;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import org.junit.jupiter.api.Test;
+import org.realisticworldgen.planet.Ecoregions;
+import org.realisticworldgen.planet.PlanetConfig;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.realisticworldgen.fabric.BiomePackTests.*;
+
+class ForestBerryGapTests {
+    static final PlanetConfig CONFIG = PlanetConfig.Size.SMALL.config();
+    static final Ecoregions.Region WOOD = region(Ecoregions.Zone.COOL_WOODLAND, 2);
+
+    static Ecoregions.Region region(Ecoregions.Zone zone, int band) {
+        return new Ecoregions.Region(zone, band, .3, 0, 0, 0, 0, 0);
+    }
+
+    @Test void actualWoodsAndVanillaBerryRefusals() throws IOException {
+        var survey = new BiomeSurvey(ROOT);
+        var allowed = Set.of(Biomes.FOREST, Biomes.BIRCH_FOREST, Biomes.FLOWER_FOREST, Biomes.OLD_GROWTH_BIRCH_FOREST);
+        assertEquals(Biomes.BIRCH_FOREST, EcoregionBiomes.of(WOOD));
+        assertEquals(Biomes.FOREST, EcoregionBiomes.of(region(Ecoregions.Zone.COOL_FOREST, 2)));
+        assertEquals(.4, ForestBerryGaps.weight(region(Ecoregions.Zone.WARM_FOREST, 3)));
+        assertEquals(0, ForestBerryGaps.weight(region(Ecoregions.Zone.WARM_SWAMP, 3)));
+        assertEquals(0, ForestBerryGaps.weight(region(Ecoregions.Zone.RIPARIAN, 3)));
+        assertEquals(1, ForestBerryGaps.weight(region(Ecoregions.Zone.RIPARIAN, 2)));
+        var berries = new java.util.HashSet<ResourceKey<Biome>>();
+        for (var biome : survey.biomes.listElements().toList()) {
+            assertEquals(allowed.contains(biome.key()), ForestBerryGaps.eligible(biome), biome.key().toString());
+            for (var step : biome.value().getGenerationSettings().features()) for (var feature : step)
+                if (feature.unwrapKey().orElseThrow().identifier().getPath().startsWith("patch_berry_"))
+                    berries.add(biome.key());
+        }
+        assertEquals(Set.of(Biomes.TAIGA, Biomes.SNOWY_TAIGA, Biomes.OLD_GROWTH_PINE_TAIGA,
+                Biomes.OLD_GROWTH_SPRUCE_TAIGA), berries);
+        for (var size : List.of("small", "medium", "large", "very_large")) {
+            var preset = ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json");
+            var source = survey.decode(read(preset)).getBiomeSource();
+            for (var key : allowed) assertTrue(source.possibleBiomes().contains(survey.biomes.get(key).orElseThrow()));
+        }
+    }
+
+    @Test void gapsRespectTerrainCanopyStructuresAndBoundaries() throws IOException {
+        var survey = new BiomeSurvey(ROOT);
+        var plot = new Plot(survey, -99, 0, true);
+        var first = plot.run(847);
+        assertTrue(first.size() >= 3 && first.size() <= 12);
+        assertTrue(first.containsValue(3));
+        assertEquals(first, new Plot(survey, -99, 0, true).run(847));
+        assertTrue(new Plot(survey, -99, 0, false).run(847).isEmpty());
+
+        var structure = VanillaRegistries.createWorldLookup().lookupOrThrow(Registries.STRUCTURE)
+                .getOrThrow(BuiltinStructures.MINESHAFT).value();
+        var protectedPlot = new Plot(survey, -99, 0, true);
+        protectedPlot.addReferenceForStructure(structure, 0L);
+        assertTrue(protectedPlot.run(847).isEmpty());
+
+        var taiga = survey.biomes.get(Biomes.TAIGA).orElseThrow();
+        var birch = survey.biomes.get(Biomes.BIRCH_FOREST).orElseThrow();
+        var edge = new Plot(survey, -99, 0, true);
+        edge.fillBiomes((x, y, z) -> x < edge.x0 + 8 ? birch : taiga);
+        var clipped = edge.run(847);
+        assertFalse(clipped.isEmpty());
+        assertTrue(clipped.keySet().stream().allMatch(p -> p.getX() < edge.x0 + 8));
+        var excluded = new Plot(survey, -99, 0, true);
+        excluded.fillBiomes((x, y, z) -> taiga);
+        assertTrue(excluded.run(847).isEmpty());
+
+        for (var block : List.of(Blocks.OAK_LEAVES, Blocks.CHEST, Blocks.SHORT_GRASS, Blocks.WATER, Blocks.STONE)) {
+            var busy = new Plot(survey, -99, 0, true);
+            int h = block == Blocks.OAK_LEAVES ? 150 : 145;
+            for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z++)
+                busy.setBlockState(new BlockPos(busy.x0 + x, h, z), block.defaultBlockState(), 0);
+            assertTrue(busy.run(847).isEmpty(), block.toString());
+        }
+        var steep = new Plot(survey, -99, 0, true);
+        assertTrue(steep.run(847, new ForestBerryGaps.Stand(141, WOOD)).isEmpty());
+        assertTrue(steep.run(847, new ForestBerryGaps.Stand(144, region(Ecoregions.Zone.COOL_STEPPE, 2))).isEmpty());
+    }
+
+    @Test void sparseMixedAgeClumpsAreIndependentOfTraversalOrder() throws IOException {
+        var survey = new BiomeSurvey(ROOT);
+        var forward = new HashMap<BlockPos, Integer>();
+        var reverse = new HashMap<BlockPos, Integer>();
+        int clumps = 0;
+        for (int i = 0; i < 1024; i++) {
+            int x = i % 32 - 16, z = i / 32 - 16;
+            if (ForestBerryGaps.candidate(CONFIG, 847, x, z) < 0) continue;
+            var placed = new Plot(survey, x, z, true).run(847);
+            if (placed.isEmpty()) continue;
+            assertTrue(placed.size() >= 3 && placed.size() <= 12);
+            assertTrue(placed.keySet().stream().map(BlockPos::getX).distinct().count() > 1);
+            assertTrue(placed.keySet().stream().map(BlockPos::getZ).distinct().count() > 1);
+            forward.putAll(placed);
+            clumps++;
+        }
+        for (int i = 1023; i >= 0; i--) {
+            int x = i % 32 - 16, z = i / 32 - 16;
+            if (ForestBerryGaps.candidate(CONFIG, 847, x, z) >= 0)
+                reverse.putAll(new Plot(survey, x, z, true).run(847));
+        }
+        assertEquals(forward, reverse);
+        assertEquals(Set.of(0, 1, 2, 3), Set.copyOf(forward.values()));
+        assertTrue(clumps >= 21 && clumps <= 61);
+    }
+
+    @Test void canonicalCellSpacingAndWrap() {
+        var wrapped = new PlanetConfig(4096, 64, 16, .7, 1, .45, 63, PlanetConfig.Topology.WRAPPED, true);
+        int selected = 0;
+        for (int x = -32; x < 32; x++) for (int z = -32; z < 32; z++) {
+            long key = ForestBerryGaps.candidate(wrapped, 847, x, z);
+            assertEquals(key, ForestBerryGaps.candidate(wrapped, 847, x + 256, z - 256));
+            if (key < 0) continue;
+            selected++;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                if (dx != 0 || dz != 0) assertEquals(-1, ForestBerryGaps.candidate(wrapped, 847, x + dx, z + dz));
+        }
+        assertTrue(selected >= 80 && selected <= 165);
+        var cube = new PlanetConfig(4096, 64, 16, .7, 1, .45, 63, PlanetConfig.Topology.CUBE, true);
+        for (int z = -128; z < 128; z++) {
+            assertEquals(-1, ForestBerryGaps.candidate(cube, 847, 127, z));
+            assertEquals(-1, ForestBerryGaps.candidate(CONFIG, 847, 512, z));
+        }
+    }
+
+    static final class Plot extends ProtoChunk {
+        final int x0, z0;
+        Map<BlockPos, Integer> writes;
+
+        Plot(BiomeSurvey survey, int cx, int cz, boolean tree) {
+            super(new ChunkPos(cx, cz), UpgradeData.EMPTY, LevelHeightAccessor.create(128, 32),
+                    PalettedContainerFactory.create(survey.biomes), null);
+            x0 = cx * 16;
+            z0 = cz * 16;
+            var wood = survey.biomes.get(Biomes.BIRCH_FOREST).orElseThrow();
+            fillBiomes((x, y, z) -> wood);
+            setPersistedStatus(ChunkStatus.BIOMES);
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                var p = new BlockPos(x0 + x, 144, z0 + z);
+                setBlockState(p.below(), Blocks.DIRT.defaultBlockState(), 0);
+                setBlockState(p, Blocks.GRASS_BLOCK.defaultBlockState(), 0);
+            }
+            if (tree) {
+                for (int y = 145; y <= 150; y++)
+                    setBlockState(new BlockPos(x0 + 1, y, z0 + 8), Blocks.BIRCH_LOG.defaultBlockState(), 0);
+                setBlockState(new BlockPos(x0 + 1, 151, z0 + 8), Blocks.BIRCH_LEAVES.defaultBlockState(), 0);
+            }
+        }
+
+        Map<BlockPos, Integer> run(long seed) {
+            return run(seed, new ForestBerryGaps.Stand(144, WOOD));
+        }
+
+        Map<BlockPos, Integer> run(long seed, ForestBerryGaps.Stand stand) {
+            Heights.top(this, Heightmap.Types.WORLD_SURFACE, x0, z0);
+            Heights.top(this, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0, z0);
+            writes = new HashMap<>();
+            ForestBerryGaps.place(CONFIG, this, seed, (x, z) -> stand);
+            var result = writes;
+            writes = null;
+            return result;
+        }
+
+        @Override public BlockState getBlockState(BlockPos pos) {
+            if (writes != null) assertEquals(getPos().pack(), ChunkPos.pack(pos));
+            return super.getBlockState(pos);
+        }
+
+        @Override public BlockState setBlockState(BlockPos p, BlockState state, int flags) {
+            if (writes != null) {
+                assertTrue(state.is(Blocks.SWEET_BERRY_BUSH));
+                assertTrue(getBlockState(p).is(Blocks.AIR));
+                assertTrue(getBlockState(p.below()).is(Blocks.GRASS_BLOCK));
+                assertEquals(145, p.getY());
+                int dx = p.getX() - x0 - 1, dz = p.getZ() - z0 - 8;
+                assertTrue(dx * dx + dz * dz >= 16 && dx * dx + dz * dz <= 100);
+                assertNull(writes.put(p.immutable(), state.getValue(SweetBerryBushBlock.AGE)));
+            }
+            return super.setBlockState(p, state, flags);
+        }
+    }
+}
