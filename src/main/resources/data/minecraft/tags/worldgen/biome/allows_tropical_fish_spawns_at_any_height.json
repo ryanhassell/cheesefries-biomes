@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "realistic_worldgen:mercury_caves",
-    "realistic_worldgen:oasis"
+    "realistic_worldgen:oasis",
+    "realistic_worldgen:tiankeng"
   ]
 }

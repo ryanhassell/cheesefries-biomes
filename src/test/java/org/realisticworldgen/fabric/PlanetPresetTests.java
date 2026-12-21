@@ -127,6 +127,30 @@ class PlanetPresetTests {
         assertTrue(tropicalFishAt(river, p.atY(62), 60, 63));
     }
 
+    @Test void tiankengFishFollowTheCaveRiverInsteadOfSeaLevel() {
+        var pit = survey.biomes.get(Identifier.parse("realistic_worldgen:tiankeng")).orElseThrow();
+        var marine = survey.biomes.get(Identifier.parse("realistic_worldgen:blue_hole")).orElseThrow();
+        var attr = EnvironmentAttributes.NATURAL_MOB_SPAWNS;
+        var spawns = pit.value().getAttributes().applyModifier(attr, attr.defaultValue());
+        var fish = spawns.getMobsToSpawn(MobCategory.WATER_AMBIENT).unwrap().stream()
+                .filter(row -> row.value().type() == EntityTypes.TROPICAL_FISH).toList();
+        assertEquals(1, fish.size());
+        assertEquals(25, fish.getFirst().weight());
+        assertEquals(3, fish.getFirst().value().count().minInclusive());
+        assertEquals(5, fish.getFirst().value().count().maxInclusive());
+
+        // Collapse leaves the cave channel intact. Only the middle of three water blocks
+        // has water on both sides, even when the river lies outside the ocean spawn band.
+        for (int y : new int[]{89, 42}) {
+            var p = new BlockPos(2, y, 2);
+            assertTrue(tropicalFishAt(pit, p, y - 2, y + 1), "channel at Y" + y);
+            assertFalse(tropicalFishAt(pit, p, y - 1, y + 1));
+            assertFalse(tropicalFishAt(pit, p, y - 2, y));
+            assertFalse(tropicalFishAt(marine, p, y - 2, y + 1));
+        }
+        assertTrue(tropicalFishAt(marine, new BlockPos(2, 62, 2), 60, 63));
+    }
+
     private static boolean tropicalFishAt(Holder<Biome> biome, BlockPos pos, int bed, int waterline) {
         var world = (ServerLevelAccessor) Proxy.newProxyInstance(ServerLevelAccessor.class.getClassLoader(),
                 new Class<?>[]{ServerLevelAccessor.class}, (proxy, method, args) -> switch (method.getName()) {
