@@ -2,9 +2,13 @@ package org.realisticworldgen.fabric;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.realisticworldgen.planet.Noise;
@@ -12,6 +16,10 @@ import org.realisticworldgen.planet.Noise;
 /** SB-S1. Listen from the delta bank. The channel itself may be a river biome. */
 public final class DeltaChannel {
     public static final Identifier DELTA = Identifier.parse("realistic_worldgen:inland_delta");
+    private static final ResourceKey<Block> PAD = ResourceKey.create(Registries.BLOCK,
+            Identifier.parse("realistic_worldgen:flowering_lily_pad"));
+    private static final ResourceKey<Block> RUSH = ResourceKey.create(Registries.BLOCK,
+            Identifier.parse("realistic_worldgen:bulrush"));
     private static final Direction[] RAYS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
     private DeltaChannel() {}
@@ -57,23 +65,28 @@ public final class DeltaChannel {
                 int y = Heights.top(channel, Heightmap.Types.WORLD_SURFACE, x, z);
                 if (y <= channel.getMinY() || y >= channel.getMaxY()) continue;
                 var top = new BlockPos(x, y, z);
-                boolean lily = channel.getBlockState(top).is(Blocks.LILY_PAD);
-                var water = lily ? top.below() : top;
-                if (Math.abs(water.getY() + 1 - feet.getY()) > 3) continue;
-                var state = channel.getBlockState(water);
+                var plant = channel.getBlockState(top);
+                // A closed flower still has a floating pad. A reed head can stand above a
+                // waterlogged foot or stem. Keep the sound at the waterline in both cases.
+                boolean lily = plant.is(Blocks.LILY_PAD) || plant.is(PAD);
+                boolean reed = plant.is(RUSH);
+                var water = reed ? reedWater(channel, top, plant) : lily ? top.below() : top;
+                if (water == null || Math.abs(water.getY() + 1 - feet.getY()) > 3) continue;
+                var state = reed || lily ? channel.getBlockState(water) : plant;
                 boolean grass = state.is(Blocks.SEAGRASS);
-                if ((!grass && !state.is(Blocks.WATER)) || !state.getFluidState().isSource()) continue;
+                if ((!reed && !grass && !state.is(Blocks.WATER)) || !state.getFluidState().isSource()) continue;
                 var biome = channel.getBiome(x, water.getY(), z);
                 if (!biome.is(DELTA) && (!biome.is(BiomeTags.IS_RIVER) || biome.is(BubbleLakeIce.LAKE))) continue;
                 var bank = water.relative(out.getOpposite());
                 var land = loaded.get(bank.getX() >> 4, bank.getZ() >> 4);
-                if (land == null || !exposed(land, bank)) continue;
+                var foot = land == null ? null : exposedFoot(land, bank);
+                if (foot == null) continue;
                 var pos = water.above();
                 if (answerTo != null) {
                     double separation = answerTo.distSqr(pos);
                     if (separation < 9 || separation > 144) continue;
                 }
-                if (cue == Cue.WATER || lily || grass || land.getBlockState(bank.above()).is(Blocks.SUGAR_CANE))
+                if (cue == Cue.WATER || lily || grass || reed || foot.is(Blocks.SUGAR_CANE) || foot.is(RUSH))
                     return new Call(pos, cue);
                 if (bare == null) bare = pos;
             }
@@ -81,19 +94,46 @@ public final class DeltaChannel {
         return bare == null || answerTo != null ? null : new Call(bare, Cue.WATER);
     }
 
-    private static boolean exposed(ChunkAccess land, BlockPos bank) {
+    // RiverMarginDecoration and hand planting both use a dry head and at most one middle.
+    // Ignore detached heads and stale waterlogged fragments during block updates.
+    private static BlockPos reedWater(ChunkAccess chunk, BlockPos top, BlockState head) {
+        if (head.getValue(BulrushBlock.PART) != BulrushBlock.Part.TOP
+                || head.getValue(BulrushBlock.WATERLOGGED)) return null;
+        var pos = top.below();
+        var stem = chunk.getBlockState(pos);
+        if (!stem.is(RUSH)) return null;
+        boolean middle = stem.getValue(BulrushBlock.PART) == BulrushBlock.Part.MIDDLE;
+        var foot = middle ? pos.below() : pos;
+        if (foot.getY() <= chunk.getMinY()) return null;
+        var base = middle ? chunk.getBlockState(foot) : stem;
+        if (!base.is(RUSH) || base.getValue(BulrushBlock.PART) != BulrushBlock.Part.BOTTOM
+                || !base.getValue(BulrushBlock.WATERLOGGED)) return null;
+        var soil = chunk.getBlockState(foot.below());
+        if (!BulrushBlock.soil(soil) && !BulrushBlock.wetGround(soil)) return null;
+        return stem.getValue(BulrushBlock.WATERLOGGED) ? pos : foot;
+    }
+
+    private static BlockState exposedFoot(ChunkAccess land, BlockPos bank) {
         int x = bank.getX(), y = bank.getY(), z = bank.getZ();
-        if (!land.getBiome(x, y, z).is(DELTA) || !land.getBiome(x, y + 1, z).is(DELTA)) return false;
+        if (!land.getBiome(x, y, z).is(DELTA) || !land.getBiome(x, y + 1, z).is(DELTA)) return null;
         var soil = land.getBlockState(bank);
         if (!soil.is(Blocks.GRASS_BLOCK) && !soil.is(Blocks.DIRT) && !soil.is(Blocks.MUD) && !soil.is(Blocks.SAND))
-            return false;
+            return null;
         int height = Heights.top(land, Heightmap.Types.WORLD_SURFACE, x, z) - y;
-        if (height > 3) return false;
+        if (height > 3) return null;
+        var foot = land.getBlockState(bank.above());
+        boolean reed = foot.is(RUSH);
+        if (reed && (height < BulrushBlock.SHORTEST || soil.is(Blocks.SAND))) return null;
         for (int h = 1; h <= height; h++) {
-            var cover = land.getBlockState(bank.above(h));
+            var cover = h == 1 ? foot : land.getBlockState(bank.above(h));
+            if (reed) {
+                if (!cover.is(RUSH) || cover.getValue(BulrushBlock.PART) != BulrushBlock.part(h - 1, height)
+                        || cover.getValue(BulrushBlock.WATERLOGGED)) return null;
+                continue;
+            }
             if (!cover.is(Blocks.SUGAR_CANE) && !cover.is(Blocks.SHORT_GRASS) && !cover.is(Blocks.TALL_GRASS))
-                return false;
+                return null;
         }
-        return true;
+        return foot;
     }
 }
