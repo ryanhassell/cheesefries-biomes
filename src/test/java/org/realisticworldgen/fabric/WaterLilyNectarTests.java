@@ -11,12 +11,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.junit.jupiter.api.Test;
-import org.realisticworldgen.planet.RiverMargins;
-import org.realisticworldgen.planet.Year;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WaterLilyNectarTests {
-    @Test void openFlowersOfEitherColourOfferNectarAndBudsDoNot() throws Exception {
+    @Test void savedAndNewFloweringPadsFollowTheSameNectarTag() throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         var data = BiomePackTests.read(BiomePackTests.ROOT.resolve(
@@ -28,12 +26,10 @@ class WaterLilyNectarTests {
 
         for (boolean pink : new boolean[]{false, true}) {
             for (boolean open : new boolean[]{false, true}) {
-                assertEquals(open, WaterLilyNectar.available(lily(open, pink, true)));
+                // Old open=false states now render in full bloom and never tick open.
+                assertTrue(WaterLilyNectar.available(lily(open, pink, true)), "pink=" + pink + ", open=" + open);
                 assertFalse(WaterLilyNectar.available(lily(open, pink, false)));
             }
-            long summer = (long) (Year.SUMMER * Year.TICKS);
-            assertTrue(WaterLilyNectar.available(lily(RiverMargins.bloomAt(summer, 45), pink, true)));
-            assertFalse(WaterLilyNectar.available(lily(RiverMargins.bloomAt(summer, -45), pink, true)));
         }
         assertFalse(WaterLilyNectar.available(Blocks.LILY_PAD.defaultBlockState()));
         assertFalse(WaterLilyNectar.available(Blocks.OAK_TRAPDOOR.defaultBlockState()));

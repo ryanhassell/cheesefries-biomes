@@ -51,7 +51,19 @@ public final class MoorHollowMoss {
             if (rise < 0 || rise > 2 || !soil(level, sample.atY(y))) return false;
             if (rise > 0) higher++;
         }
-        return higher >= 2;
+        if (higher < 2) return false;
+        // The outer samples can be on the far bank of a narrow cut. Only a
+        // level path to a drop drains the hollow. A raised lip stops that path.
+        for (var side : Direction.Plane.HORIZONTAL) {
+            for (int step = 1; step < 3; step++) {
+                int x = floor.getX() + step * side.getStepX();
+                int z = floor.getZ() + step * side.getStepZ();
+                int y = Heights.top(chunk, Heightmap.Types.OCEAN_FLOOR, x, z);
+                if (y < floor.getY()) return false;
+                if (y > floor.getY()) break;
+            }
+        }
+        return true;
     }
 
     private static boolean soil(WorldGenLevel level, BlockPos p) {

@@ -6,6 +6,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,6 +21,8 @@ public final class DeltaChannel {
             Identifier.parse("realistic_worldgen:flowering_lily_pad"));
     private static final ResourceKey<Block> RUSH = ResourceKey.create(Registries.BLOCK,
             Identifier.parse("realistic_worldgen:bulrush"));
+    private static final TagKey<Block> GRAVELS = TagKey.create(Registries.BLOCK,
+            Identifier.parse("realistic_worldgen:gravels"));
     private static final Direction[] RAYS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
     private DeltaChannel() {}
@@ -113,15 +116,34 @@ public final class DeltaChannel {
         return stem.getValue(BulrushBlock.WATERLOGGED) ? pos : foot;
     }
 
+    private static boolean gravel(BlockState state) {
+        return state.is(Blocks.GRAVEL) || state.is(GRAVELS);
+    }
+
+    private static boolean bankMaterial(BlockState state) {
+        return state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT) || state.is(Blocks.MUD)
+                || state.is(Blocks.SAND) || gravel(state);
+    }
+
     private static BlockState exposedFoot(ChunkAccess land, BlockPos bank) {
         int x = bank.getX(), y = bank.getY(), z = bank.getZ();
         if (!land.getBiome(x, y, z).is(DELTA) || !land.getBiome(x, y + 1, z).is(DELTA)) return null;
         var soil = land.getBlockState(bank);
-        if (!soil.is(Blocks.GRASS_BLOCK) && !soil.is(Blocks.DIRT) && !soil.is(Blocks.MUD) && !soil.is(Blocks.SAND))
-            return null;
-        int height = Heights.top(land, Heightmap.Types.WORLD_SURFACE, x, z) - y;
-        if (height > 3) return null;
+        if (!bankMaterial(soil)) return null;
+        // RiverMargins includes the one-block rim. Move only the plant check up,
+        // leaving the sound at the water and rejecting taller walls and decks.
         var foot = land.getBlockState(bank.above());
+        boolean raised = bankMaterial(foot);
+        if (raised) {
+            if (y + 2 > land.getMaxY() || !land.getBiome(x, y + 2, z).is(DELTA)) return null;
+            bank = bank.above();
+            soil = foot;
+            foot = land.getBlockState(bank.above());
+        }
+        int height = Heights.top(land, Heightmap.Types.WORLD_SURFACE, x, z) - bank.getY();
+        if (height < 0 || height > 3 || (height > 0 && gravel(soil))) return null;
+        // A lower channel cannot support raised cane or a dry reed on mineral soil.
+        if (raised && (foot.is(Blocks.SUGAR_CANE) || (foot.is(RUSH) && !soil.is(Blocks.MUD)))) return null;
         boolean reed = foot.is(RUSH);
         if (reed && (height < BulrushBlock.SHORTEST || soil.is(Blocks.SAND))) return null;
         for (int h = 1; h <= height; h++) {

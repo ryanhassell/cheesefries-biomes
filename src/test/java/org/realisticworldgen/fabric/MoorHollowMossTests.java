@@ -57,6 +57,24 @@ class MoorHollowMossTests {
         assertTrue(margin > 0 && margin < tiles);
     }
 
+    @Test void narrowCutsDrainTheFloorUnlessARaisedLipIntervenes() throws IOException {
+        var survey = new BiomeSurvey(BiomePackTests.ROOT);
+        int seed = 252; // First moss candidate at (-8, 24) in chunk (-1, 1).
+        for (int offset : new int[]{-2, -1, 1, 2}) {
+            // The end samples still rise at +/-3. Between them a stream cuts
+            // through the flat floor either one or two steps from the centre.
+            var across = new Plot(survey, (x, z) -> x + 8 == offset ? 141 : Math.abs(x + 8) > 2 ? 145 : 144);
+            var along = new Plot(survey, (x, z) -> z - 24 == offset ? 141 : Math.abs(z - 24) > 2 ? 145 : 144);
+            across.run(seed);
+            along.run(seed);
+            assertTrue(across.writes.isEmpty(), "x offset " + offset);
+            assertTrue(along.writes.isEmpty(), "z offset " + offset);
+        }
+        var sheltered = new Plot(survey, (x, z) -> x == -6 ? 141 : x == -7 || Math.abs(x + 8) > 2 ? 145 : 144);
+        sheltered.run(seed);
+        assertTrue(sheltered.writes.containsKey(new BlockPos(-8, 145, 24)));
+    }
+
     @Test void rejectsStructuresCoveredGroundAndStaleHeightmaps() throws IOException {
         var survey = new BiomeSurvey(BiomePackTests.ROOT);
         var plot = new Plot(survey, (x, z) -> z < 22 || z > 26 ? 145 : 144);
