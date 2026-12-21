@@ -245,6 +245,10 @@ final class BiomeSurvey {
 
     // The optional census counts biome exposure, including sea. It cannot measure births.
     public static void main(String[] args) throws IOException, URISyntaxException {
+        if (args.length == 5 && args[3].equals("shore")) {
+            ShoreExposureAudit.run(Path.of(args[0]), args[1], Long.parseLong(args[2]), Integer.parseInt(args[4]));
+            return;
+        }
         if (args.length == 5 && args[3].equals("strongholds")) {
             StrongholdAudit.compare(Path.of(args[4]), Path.of(args[0]), args[1], Long.parseLong(args[2]));
             return;
@@ -253,7 +257,7 @@ final class BiomeSurvey {
         boolean coasts = args.length == 4 && args[3].equals("coasts");
         if (!points && args.length != 4) {
             throw new IllegalArgumentException("Expected jar, preset, seed, then a grid step, coasts, points x z [x z ...]"
-                    + " or strongholds <no-tag control jar>");
+                    + " or shore <windows> or strongholds <no-tag control jar>");
         }
         try (var jar = FileSystems.newFileSystem(Path.of(args[0]))) {
             var survey = new BiomeSurvey(jar.getPath("/"));
