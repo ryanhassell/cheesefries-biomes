@@ -67,6 +67,28 @@ class BubbleLakeSpawnTests {
         }
     }
 
+    @Test void firstWaterBlockAtSeaLevelHasNoVanillaSpawnDepth() throws Exception {
+        new BiomeSurvey(ROOT);
+        for (int sea : new int[]{63, 96}) {
+            int bed = sea - 1, surface = sea + 16;
+            for (var type : List.of(EntityTypes.SALMON, EntityTypes.SQUID)) {
+                int accepted = 0;
+                for (int y = sea; y <= surface; y++) {
+                    // Vanilla still requires water BELOW the candidate at sea level.
+                    assertFalse(admits(type, sea, y, bed, surface));
+                    int local = BubbleLakeSpawns.reference(sea, y, bed, surface);
+                    if (admits(type, local, y, bed, surface)) accepted++;
+                    // A bed one block deeper already permits the sea-level position.
+                    assertEquals(sea, BubbleLakeSpawns.reference(sea, y, bed - 1, surface));
+                }
+                assertEquals(13, accepted, type.toString());
+                assertTrue(admits(type, sea, sea, bed - 1, surface));
+                assertEquals(sea, BubbleLakeSpawns.reference(sea, sea, bed, surface));
+                assertEquals(sea, BubbleLakeSpawns.reference(sea, surface, bed, surface));
+            }
+        }
+    }
+
     private static boolean admits(EntityType<?> type, int reference, int y, int bed, int top) {
         var level = (ServerLevelAccessor) Proxy.newProxyInstance(ServerLevelAccessor.class.getClassLoader(),
                 new Class<?>[]{ServerLevelAccessor.class}, (proxy, method, args) -> switch (method.getName()) {

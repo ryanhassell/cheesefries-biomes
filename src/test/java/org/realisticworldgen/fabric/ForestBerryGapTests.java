@@ -115,6 +115,38 @@ class ForestBerryGapTests {
         assertTrue(steep.run(847, new ForestBerryGaps.Stand(144, region(Ecoregions.Zone.COOL_STEPPE, 2))).isEmpty());
     }
 
+    @Test void clippedClumpCannotJumpAnObstructedRow() throws IOException {
+        var survey = new BiomeSurvey(ROOT);
+        // Seed 99 at (-2,-16) selects a north tip connected by just one diagonal.
+        var bridge = new BlockPos(-25, 145, -246);
+        var tip = new BlockPos(-24, 145, -247);
+        var expected = new HashMap<>(new Plot(survey, -2, -16, true).run(99));
+        assertEquals(7, expected.size());
+        assertEquals(3, expected.remove(bridge));
+        assertEquals(3, expected.remove(tip));
+
+        var canopy = new Plot(survey, -2, -16, true);
+        canopy.setBlockState(bridge.above(4), Blocks.SPRUCE_LEAVES.defaultBlockState(), 0);
+        assertEquals(expected, canopy.run(99));
+        assertTrue(canopy.getBlockState(bridge.above(4)).is(Blocks.SPRUCE_LEAVES));
+        // If cutting the tip leaves just a row, drop the clump without trying a new centre.
+        var row = new Plot(survey, -2, -16, true);
+        row.setBlockState(bridge.above(4), Blocks.SPRUCE_LEAVES.defaultBlockState(), 0);
+        for (int x = row.x0; x < row.x0 + 16; x++)
+            row.setBlockState(new BlockPos(x, 145, -244), Blocks.SHORT_GRASS.defaultBlockState(), 0);
+        assertTrue(row.run(99).isEmpty());
+
+        for (var obstacle : List.of(Blocks.WATER, Blocks.STONE, Blocks.BIRCH_PLANKS)) {
+            var plot = new Plot(survey, -2, -16, true);
+            int y = obstacle == Blocks.WATER ? 144 : 145;
+            for (int x = plot.x0; x < plot.x0 + 16; x++)
+                plot.setBlockState(new BlockPos(x, y, -246), obstacle.defaultBlockState(), 0);
+            assertEquals(expected, plot.run(99), obstacle.toString());
+            assertTrue(plot.getBlockState(bridge.atY(y)).is(obstacle));
+            assertTrue(plot.getBlockState(tip).isAir());
+        }
+    }
+
     @Test void montaneGapsRequireWildCrownsAndUnbuiltGround() throws IOException {
         var survey = new BiomeSurvey(ROOT);
         var mountain = new ForestBerryGaps.Stand(144, region(Ecoregions.Zone.MONTANE_WOODLAND, 2));

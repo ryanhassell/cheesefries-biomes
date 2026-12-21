@@ -130,7 +130,7 @@ final class ForestBerryGaps {
             if (!gap(center, trunks)) continue;
             var sites = new ArrayList<BlockPos>(12);
             sites.add(center);
-            boolean across = false, along = false;
+            int across = 0, along = 0;
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
                 int d = dx * dx + dz * dz;
                 if (d == 0 || d > 4 || sites.size() == 12) continue;
@@ -140,10 +140,10 @@ final class ForestBerryGaps {
                 var p = new BlockPos(x + dx, h, z + dz);
                 if (!open(chunk, p, biome) || !gap(p, trunks)) continue;
                 sites.add(p);
-                across |= dx != 0 && dz == 0;
-                along |= dz != 0 && dx == 0;
+                if (dz == 0) across++;
+                if (dx == 0) along++;
             }
-            if (!across || !along) continue;
+            if (across == 0 || along == 0) continue;
             // Only a viable clump needs a model read. Keep every bush within two blocks of grade.
             var stand = sample.at(x, z);
             if (upland && (stand.region().zone() != Ecoregions.Zone.MONTANE_WOODLAND
@@ -152,6 +152,16 @@ final class ForestBerryGaps {
             if (!thaw && Noise.unit(key ^ 0x71eL) >= weight(stand.region())) return;
             if (Math.abs(y - stand.ground()) > 1) return;
             for (var p : sites) if (Math.abs(p.getY() - stand.ground()) > 1) return;
+            // Within radius two only the four axial tips can lose their link to the centre.
+            // Check the finished footprint so a diagonal link chosen later also counts.
+            for (int i = sites.size() - 1; i > 0; i--) {
+                var p = sites.get(i);
+                if (p.distSqr(center) < 4 || touches(sites, p)) continue;
+                sites.remove(i);
+                if (p.getX() == x) along--;
+                else across--;
+            }
+            if (across == 0 || along == 0) return; // No row, singleton or reroll at another centre.
             for (var p : sites) {
                 double roll = Noise.unit(shape ^ 0x59416765L ^ ((p.getX() - x) * 5 + p.getZ() - z));
                 int age = roll < .15 ? 0 : roll < .40 ? 1 : roll < .65 ? 2 : 3;
@@ -160,6 +170,12 @@ final class ForestBerryGaps {
             }
             return;
         }
+    }
+
+    private static boolean touches(List<BlockPos> sites, BlockPos p) {
+        // Squared distance <= 3 permits one step on each axis, including up a slope.
+        for (var other : sites) if (other != p && other.distSqr(p) <= 3) return true;
+        return false;
     }
 
     private static boolean open(ChunkAccess chunk, BlockPos p, Holder<Biome> biome) {

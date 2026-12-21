@@ -3,6 +3,7 @@ package org.realisticworldgen.fabric;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -10,7 +11,7 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
 
-/** Bubble Lakes occupy still spill basins. A column wholly above sea level misses the ocean band entirely. */
+/** Bubble Lakes occupy still spill basins. The bottom water block cannot support a surface spawn. */
 public final class BubbleLakeSpawns {
     private static final Identifier LAKE = Identifier.parse("realistic_worldgen:bubble_lakes");
 
@@ -30,7 +31,11 @@ public final class BubbleLakeSpawns {
                 || Double.isFinite(column.fallingWater())) return sea;
         int lake = model.lakeAt(x, z, column.height());
         if (lake < 0 || model.lakes.lakes().get(lake).level() != column.water()) return sea;
-        return reference(sea, pos.getY(), column.top(sea), (int) column.water());
+        int bed = column.top(sea);
+        // Density or digging can lower this marginal bed. Keep the ocean band if water
+        // below sea level already supports a vanilla attempt there.
+        if (bed == sea - 1 && level.getFluidState(pos.atY(bed)).is(FluidTags.WATER)) return sea;
+        return reference(sea, pos.getY(), bed, (int) column.water());
     }
 
     static boolean enabled(BiomeSource source) {
@@ -40,6 +45,7 @@ public final class BubbleLakeSpawns {
 
     // Leave columns that already reach the ocean band alone. Never extend the lake into tanks or caves.
     static int reference(int sea, int y, int bed, int surface) {
-        return bed >= sea && y > bed && y < surface ? surface : sea;
+        // Both predicates need water below the candidate, so the first viable Y is bed + 2.
+        return bed + 2 > sea && y > sea && y > bed && y < surface ? surface : sea;
     }
 }
