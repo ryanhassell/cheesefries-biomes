@@ -44,6 +44,7 @@ public final class ForestMushrooms implements ModInitializer {
                     var column = model.column(x, z);
                     return new Stand(column.height(), column.moisture(), TreeHollows.rate(model, x, z));
                 }, p -> level.getRawBrightness(p, 0));
+                StoneForestLitter.place(generator, chunk, level.getSeed());
             }
         });
     }
