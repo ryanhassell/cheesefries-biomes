@@ -1,4 +1,4 @@
-# Cheesefries’ Biomes 0.6.28
+# Cheesefries’ Biomes 0.6.29
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -8,9 +8,9 @@ The included planet presets enable the custom palette automatically. Add Mobs to
 
 ## Install
 
-Use Core 0.14.28 and World Generator 0.15.28. Choose a Planet preset in the World tab.
+Use Core 0.14.29 and World Generator 0.15.29. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.28.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.29.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -22,7 +22,7 @@ Custom biome placement is for planet presets. The biome pack does not convert ex
 
 ## Matching versions for 26.4.1
 
-Core 0.14.28 · World Generator 0.15.28 · Biomes 0.6.28 · Mobs 0.62.28 · Weather & Effects 0.1.28
+Core 0.14.29 · World Generator 0.15.29 · Biomes 0.6.29 · Mobs 0.62.29 · Weather & Effects 0.1.29
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>

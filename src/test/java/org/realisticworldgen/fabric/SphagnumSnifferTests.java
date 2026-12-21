@@ -46,6 +46,28 @@ class SphagnumSnifferTests {
         assertEquals(vanilla.get(BlockTags.MOSS_BLOCKS.location()), enabled.get(BlockTags.MOSS_BLOCKS.location()));
     }
 
+    @Test void dripleafRootsOnTheLowLawnWhileSniffersKeepBothMosses() throws IOException {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var vanilla = tags(false);
+        var enabled = tags(true);
+        var lawn = Identifier.parse("realistic_worldgen:sphagnum_moss");
+        var hummock = Identifier.parse("realistic_worldgen:red_sphagnum");
+        // Vanilla includes supports_small_dripleaf in supports_big_dripleaf.
+        // A planted pair must still have a valid base once bone meal turns it into a stem.
+        for (var tag : List.of(BlockTags.SUPPORTS_SMALL_DRIPLEAF, BlockTags.SUPPORTS_BIG_DRIPLEAF)) {
+            var expected = new HashSet<>(vanilla.get(tag.location()));
+            assertTrue(expected.add(lawn));
+            assertEquals(expected, new HashSet<>(enabled.get(tag.location())), tag.toString());
+            assertFalse(enabled.get(tag.location()).contains(hummock));
+        }
+        assertTrue(enabled.get(BlockTags.SNIFFER_DIGGABLE_BLOCK.location()).containsAll(List.of(lawn, hummock)));
+        assertTrue(enabled.get(BlockTags.FROG_PREFER_JUMP_TO.location()).contains(Identifier.parse("minecraft:big_dripleaf")));
+        for (var tag : List.of(BlockTags.FROG_PREFER_JUMP_TO, BlockTags.FROGS_SPAWNABLE_ON,
+                BlockTags.SUPPORTS_VEGETATION, BlockTags.LUSH_GROUND_REPLACEABLE))
+            assertEquals(vanilla.get(tag.location()), enabled.get(tag.location()), tag.toString());
+    }
+
     // Resolve nested vanilla tags by ID without registering Worldgen blocks in the shared test registry.
     private static Map<Identifier, List<Identifier>> tags(boolean enabled) throws IOException {
         var vanilla = ServerPacksSource.createVanillaPackSource().fullResources();

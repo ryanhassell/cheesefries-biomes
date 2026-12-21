@@ -13,7 +13,7 @@ public final class BubbleLakeVoice implements ClientModInitializer, AirEffect {
     private long lastPlayed = Long.MIN_VALUE;
 
     @Override public void onInitializeClient() {
-        Air.install(this);
+        Air.install(this, new MoorBirdVoice());
     }
 
     @Override public String name() { return "singing lake ice"; }
