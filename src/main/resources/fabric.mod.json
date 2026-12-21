@@ -19,7 +19,7 @@
       "org.realisticworldgen.biomes.client.BubbleLakeVoice"
     ]
   },
-  "mixins": ["cheesefries_biomes.mixins.json", "cheesefries_biomes.birds.mixins.json", "cheesefries_biomes.plants.mixins.json"],
+  "mixins": ["cheesefries_biomes.mixins.json", "cheesefries_biomes.birds.mixins.json", "cheesefries_biomes.plants.mixins.json", "cheesefries_biomes.lakes.mixins.json"],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "26.4.1",
