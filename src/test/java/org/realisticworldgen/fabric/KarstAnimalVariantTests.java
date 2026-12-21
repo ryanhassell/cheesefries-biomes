@@ -64,6 +64,40 @@ class KarstAnimalVariantTests {
         }
     }
 
+    @Test void warmTalusKeepsItsChickenBudgetAndOptionalBand() throws IOException {
+        var root = BiomePackTests.ROOT;
+        var survey = new BiomeSurvey(root);
+        var talus = survey.biomes.get(Identifier.parse("realistic_worldgen:tepui_talus")).orElseThrow();
+        assertFalse(talus.is(BiomeTags.IS_JUNGLE));
+        assertFalse(talus.is(BiomeTags.HAS_JUNGLE_TEMPLE));
+        var attr = EnvironmentAttributes.NATURAL_MOB_SPAWNS;
+        var rows = talus.value().getAttributes().applyModifier(attr, attr.defaultValue())
+                .getMobsToSpawn(MobCategory.CREATURE).unwrap();
+        var hens = rows.stream().filter(row -> row.value().type() == EntityTypes.CHICKEN).toList();
+        assertEquals(1, hens.size());
+        var hen = hens.getFirst();
+        assertEquals(10, hen.weight());
+        assertEquals(2, hen.value().count().minInclusive());
+        assertEquals(4, hen.value().count().maxInclusive());
+        for (var species : List.of(EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP))
+            assertFalse(rows.stream().anyMatch(row -> row.value().type() == species));
+        assertTrue(admits(EntityTypes.CHICKEN, true, 9));
+        assertFalse(admits(EntityTypes.CHICKEN, true, 8));
+        assertFalse(admits(EntityTypes.CHICKEN, false, 15));
+
+        for (var size : List.of("small", "medium", "large", "very_large")) {
+            var preset = BiomePackTests.read(root.resolve("resourcepacks/planet_presets")
+                    .resolve(BiomePackTests.PRESETS + size + ".json"));
+            assertTrue(survey.decode(preset).getBiomeSource().possibleBiomes().contains(talus));
+            var source = preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld")
+                    .getAsJsonObject("generator").getAsJsonObject("biome_source");
+            assertNotNull(source.remove("tepui_talus"));
+            var legacy = survey.decode(preset);
+            legacy.validate();
+            assertFalse(legacy.getBiomeSource().possibleBiomes().contains(talus));
+        }
+    }
+
     // Rebind vanilla's selectors to this pack's biome holders, as a server data reload does.
     private static <T extends PriorityProvider<SpawnContext, ?>> void checkVariants(
             BiomeSurvey survey, String species, Codec<T> codec) throws IOException {
@@ -81,6 +115,9 @@ class KarstAnimalVariantTests {
                 "minecraft:jungle", "warm", "minecraft:taiga", "cold", "minecraft:plains", "temperate",
                 "realistic_worldgen:drowned_tower_karst", "temperate", "realistic_worldgen:caldera", "temperate",
                 "realistic_worldgen:heather_moor", "temperate"));
+        controls.put("realistic_worldgen:tepui_talus", "warm");
+        controls.put("realistic_worldgen:tepui_summit", "temperate");
+        controls.put("realistic_worldgen:tepui_wall", "temperate");
         for (var name : KARST) controls.put("realistic_worldgen:" + name, "warm");
         for (var id : controls.keySet()) {
             var h = survey.biomes.get(Identifier.parse(id)).orElseThrow();

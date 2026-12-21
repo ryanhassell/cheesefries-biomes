@@ -12,7 +12,8 @@
   "entrypoints": {
     "main": [
       "org.realisticworldgen.fabric.CheesefriesBiomes",
-      "org.realisticworldgen.fabric.ForestMushrooms"
+      "org.realisticworldgen.fabric.ForestMushrooms",
+      "org.realisticworldgen.fabric.TiankengVines"
     ],
     "client": [
       "org.realisticworldgen.biomes.client.BubbleLakeVoice"
