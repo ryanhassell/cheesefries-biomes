@@ -10,10 +10,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.realisticworldgen.planet.CubeAtlas;
@@ -21,7 +23,7 @@ import org.realisticworldgen.planet.Ecoregions;
 import org.realisticworldgen.planet.Noise;
 import org.realisticworldgen.planet.PlanetConfig;
 
-/** SV-F2. Harvestable berries in sunlit oak and birch clearings, after all tree spill has settled. */
+/** SV-F2. Harvestable berries in sunlit deciduous and montane clearings, after all tree spill has settled. */
 final class ForestBerryGaps {
     private static final TagKey<Biome> GAPS = TagKey.create(Registries.BIOME,
             Identifier.parse("cheesefries_biomes:berry_clearings"));
@@ -102,7 +104,7 @@ final class ForestBerryGaps {
         if (key < 0 || !chunk.getAllStarts().isEmpty()) return;
         for (var refs : chunk.getAllReferences().values()) if (!refs.isEmpty()) return;
 
-        List<BlockPos> trunks = null;
+        List<BlockPos> lowland = null, montane = null;
         for (int attempt = 0; attempt < 4; attempt++) {
             long shape = Noise.mix(key + attempt);
             int x = cell.getMinBlockX() + 4 + (int) (shape & 7);
@@ -113,8 +115,12 @@ final class ForestBerryGaps {
             if (!eligible(biome)) continue;
             var center = new BlockPos(x, y, z);
             if (!open(chunk, center, biome)) continue;
-            if (trunks == null) trunks = trunks(chunk);
-            if (trunks.isEmpty()) return;
+            boolean upland = biome.is(Biomes.WINDSWEPT_FOREST);
+            if (upland) {
+                if (montane == null) montane = trunks(chunk, true);
+            } else if (lowland == null) lowland = trunks(chunk, false);
+            var trunks = upland ? montane : lowland;
+            if (trunks.isEmpty()) continue;
             if (!gap(center, trunks)) continue;
             var sites = new ArrayList<BlockPos>(12);
             sites.add(center);
@@ -134,6 +140,8 @@ final class ForestBerryGaps {
             if (!across || !along) continue;
             // Only a viable clump needs a model read. Keep every bush within two blocks of grade.
             var stand = sample.at(x, z);
+            if (upland && (stand.region().zone() != Ecoregions.Zone.MONTANE_WOODLAND
+                    || stand.region().band() < 2)) continue;
             if (Noise.unit(key ^ 0x71eL) >= weight(stand.region()) || Math.abs(y - stand.ground()) > 1) return;
             for (var p : sites) if (Math.abs(p.getY() - stand.ground()) > 1) return;
             for (var p : sites) {
@@ -155,7 +163,8 @@ final class ForestBerryGaps {
                 && chunk.getBlockState(p.above()).is(Blocks.AIR);
     }
 
-    private static List<BlockPos> trunks(ChunkAccess chunk) {
+    private static List<BlockPos> trunks(ChunkAccess chunk, boolean upland) {
+        if (upland && (chunk.getInhabitedTime() != 0 || !chunk.getBlockEntitiesPos().isEmpty())) return List.of();
         var logs = new ArrayList<BlockPos>();
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
         for (int x = x0; x < x0 + 16; x++) for (int z = z0; z < z0 + 16; z++) {
@@ -163,7 +172,17 @@ final class ForestBerryGaps {
             if (y <= chunk.getMinY()) continue;
             var top = new BlockPos(x, y, z);
             var log = chunk.getBlockState(top);
-            if ((log.is(Blocks.OAK_LOG) || log.is(Blocks.BIRCH_LOG))
+            if (upland) {
+                // A cabin, deck or fenced yard is not a forest gap. Check during the existing trunk scan.
+                if (log.is(BlockTags.PLANKS) || log.is(BlockTags.FENCES) || log.is(BlockTags.SLABS)
+                        || log.is(BlockTags.STAIRS) || log.hasBlockEntity()) return List.of();
+                if ((!log.is(Blocks.SPRUCE_LOG) && !log.is(Blocks.OAK_LOG)) || y >= chunk.getMaxY()
+                        || !chunk.getBiome(x, y, z).is(Biomes.WINDSWEPT_FOREST)) continue;
+                var leaves = chunk.getBlockState(top.above());
+                if (!leaves.is(log.is(Blocks.SPRUCE_LOG) ? Blocks.SPRUCE_LEAVES : Blocks.OAK_LEAVES)
+                        || leaves.getValue(BlockStateProperties.PERSISTENT)) continue;
+            }
+            if ((upland || log.is(Blocks.OAK_LOG) || log.is(Blocks.BIRCH_LOG))
                     && log.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y
                     && chunk.getBlockState(top.below()).is(log.getBlock())) logs.add(top);
         }

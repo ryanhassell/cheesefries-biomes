@@ -16,6 +16,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
@@ -39,9 +40,11 @@ class ForestBerryGapTests {
 
     @Test void actualWoodsAndVanillaBerryRefusals() throws IOException {
         var survey = new BiomeSurvey(ROOT);
-        var allowed = Set.of(Biomes.FOREST, Biomes.BIRCH_FOREST, Biomes.FLOWER_FOREST, Biomes.OLD_GROWTH_BIRCH_FOREST);
+        var allowed = Set.of(Biomes.FOREST, Biomes.BIRCH_FOREST, Biomes.FLOWER_FOREST,
+                Biomes.OLD_GROWTH_BIRCH_FOREST, Biomes.WINDSWEPT_FOREST);
         assertEquals(Biomes.BIRCH_FOREST, EcoregionBiomes.of(WOOD));
         assertEquals(Biomes.FOREST, EcoregionBiomes.of(region(Ecoregions.Zone.COOL_FOREST, 2)));
+        assertEquals(Biomes.WINDSWEPT_FOREST, EcoregionBiomes.of(region(Ecoregions.Zone.MONTANE_WOODLAND, 2)));
         assertEquals(.4, ForestBerryGaps.weight(region(Ecoregions.Zone.WARM_FOREST, 3)));
         assertEquals(0, ForestBerryGaps.weight(region(Ecoregions.Zone.WARM_SWAMP, 3)));
         assertEquals(0, ForestBerryGaps.weight(region(Ecoregions.Zone.RIPARIAN, 3)));
@@ -98,6 +101,47 @@ class ForestBerryGapTests {
         var steep = new Plot(survey, -99, 0, true);
         assertTrue(steep.run(847, new ForestBerryGaps.Stand(141, WOOD)).isEmpty());
         assertTrue(steep.run(847, new ForestBerryGaps.Stand(144, region(Ecoregions.Zone.COOL_STEPPE, 2))).isEmpty());
+    }
+
+    @Test void montaneGapsRequireWildCrownsAndUnbuiltGround() throws IOException {
+        var survey = new BiomeSurvey(ROOT);
+        var mountain = new ForestBerryGaps.Stand(144, region(Ecoregions.Zone.MONTANE_WOODLAND, 2));
+        var leaves = Blocks.SPRUCE_LEAVES.defaultBlockState();
+        assertTrue(montane(survey, Blocks.AIR.defaultBlockState()).run(847, mountain).isEmpty());
+        assertTrue(montane(survey, leaves.setValue(BlockStateProperties.PERSISTENT, true)).run(847, mountain).isEmpty());
+        assertTrue(montane(survey, Blocks.OAK_LEAVES.defaultBlockState()).run(847, mountain).isEmpty());
+        var edge = montane(survey, leaves);
+        var taiga = survey.biomes.get(Biomes.TAIGA).orElseThrow();
+        var wood = survey.biomes.get(Biomes.WINDSWEPT_FOREST).orElseThrow();
+        edge.fillBiomes((x, y, z) -> x < edge.x0 + 4 ? taiga : wood);
+        assertTrue(edge.run(847, mountain).isEmpty()); // only trunk is in the adjacent biome
+        var plot = montane(survey, leaves);
+        for (int band : List.of(1, 4)) {
+            var outside = new ForestBerryGaps.Stand(144, region(Ecoregions.Zone.MONTANE_WOODLAND, band));
+            assertTrue(plot.run(847, outside).isEmpty());
+        }
+        assertTrue(plot.run(847).isEmpty()); // wrong ecoregion
+        plot.setInhabitedTime(1);
+        assertTrue(plot.run(847, mountain).isEmpty());
+        for (var block : List.of(Blocks.OAK_PLANKS, Blocks.OAK_FENCE, Blocks.OAK_SLAB, Blocks.SPRUCE_STAIRS, Blocks.CHEST)) {
+            var built = montane(survey, leaves);
+            var guard = new BlockPos(built.x0 + 4, 145, 8);
+            built.setBlockState(guard, block.defaultBlockState(), 0);
+            assertTrue(built.run(847, mountain).isEmpty(), block.toString());
+            assertTrue(built.getBlockState(guard).is(block));
+        }
+        assertTrue(montane(survey, leaves).run(847, mountain).size() >= 3);
+    }
+
+    private static Plot montane(BiomeSurvey survey, BlockState crown) {
+        var plot = new Plot(survey, -99, 0, false);
+        var wood = survey.biomes.get(Biomes.WINDSWEPT_FOREST).orElseThrow();
+        plot.fillBiomes((x, y, z) -> wood);
+        var foot = new BlockPos(plot.x0 + 1, 145, 8);
+        for (int h = 0; h < 6; h++)
+            plot.setBlockState(foot.above(h), Blocks.SPRUCE_LOG.defaultBlockState(), 0);
+        plot.setBlockState(foot.above(6), crown, 0);
+        return plot;
     }
 
     @Test void sparseMixedAgeClumpsAreIndependentOfTraversalOrder() throws IOException {
