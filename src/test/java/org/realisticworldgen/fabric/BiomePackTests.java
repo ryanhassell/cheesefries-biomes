@@ -28,6 +28,7 @@ class BiomePackTests {
                     entries.map(p -> p.getFileName().toString()).collect(Collectors.toSet()));
         }
         try (var entries = Files.list(ROOT.resolve(BIOMES))) {
+            // 68 active biomes and one silent registry entry for existing chunk palettes.
             assertEquals(69, entries.filter(p -> p.toString().endsWith(".json")).count());
         }
         assertFalse(Files.exists(ROOT.resolve(BIOMES).resolve("ice_caves.json")));
@@ -37,6 +38,7 @@ class BiomePackTests {
             var source = read(presets.resolve(name + ".json")).getAsJsonObject("dimensions")
                     .getAsJsonObject("minecraft:overworld").getAsJsonObject("generator").getAsJsonObject("biome_source");
             assertFalse(source.has("ice_caves"), name);
+            assertFalse(source.toString().contains("fairy_chimneys"), name);
             assertTrue(source.toString().contains("realistic_worldgen:kelp_forest"));
             for (var field : source.entrySet()) {
                 if (!field.getValue().isJsonPrimitive()) continue;
@@ -61,7 +63,15 @@ class BiomePackTests {
             try (var entries = Files.list(ROOT.resolve(BIOMES))) {
                 for (var path : entries.toList()) {
                     String id = "realistic_worldgen:" + path.getFileName().toString().replace(".json", "");
-                    assertTrue(references.contains(id), name + " missing " + id);
+                    if (id.equals("realistic_worldgen:fairy_chimneys")) {
+                        assertFalse(references.contains(id));
+                        var retired = read(path);
+                        assertTrue(retired.getAsJsonObject("attributes").isEmpty());
+                        assertTrue(retired.getAsJsonArray("features").isEmpty());
+                        assertTrue(retired.getAsJsonArray("carvers").isEmpty());
+                    } else {
+                        assertTrue(references.contains(id), name + " missing " + id);
+                    }
                 }
             }
         }
@@ -76,6 +86,7 @@ class BiomePackTests {
                     var seen = new HashSet<String>();
                     for (var value : tag.getAsJsonArray("values")) {
                         String id = value.getAsString();
+                        assertNotEquals("realistic_worldgen:fairy_chimneys", id, path.toString());
                         assertTrue(seen.add(id), path + " duplicate " + id);
                         assertTrue(id.startsWith("realistic_worldgen:"), id);
                         assertTrue(Files.isRegularFile(ROOT.resolve(BIOMES)
@@ -178,6 +189,12 @@ class BiomePackTests {
         try (var entries = Files.list(ROOT.resolve(BIOMES))) {
             for (Path path : entries.toList()) {
                 var base = read(path);
+                if (path.getFileName().toString().equals("fairy_chimneys.json")) {
+                    // A compatibility entry for old palettes cannot introduce any spawns.
+                    assertFalse(base.getAsJsonObject("attributes").has(SPAWNS));
+                    assertFalse(Files.exists(custom.resolve(path.getFileName())));
+                    continue;
+                }
                 assertTrue(validateSpawns(base, path).stream().allMatch(id -> id.startsWith("minecraft:")), path.toString());
                 var attributes = base.getAsJsonObject("attributes");
                 String probability = "minecraft:gameplay/creature_world_gen_spawn_probability";

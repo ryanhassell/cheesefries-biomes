@@ -802,7 +802,14 @@ class PlanetPresetTests {
                 assertTrue(seen.add(id), size + " duplicate " + id);
                 assertEquals(id.toString(), slots.remove(slot.field).getAsString(), size + " " + slot.field);
             }
-            assertEquals(69, seen.size(), size);
+            assertEquals(68, seen.size(), size);
+            // Saved presets may still contain a removed optional field.
+            var legacy = read(ROOT.resolve("resourcepacks/planet_presets").resolve(file));
+            var oldSlots = legacy.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld")
+                    .getAsJsonObject("generator").getAsJsonObject("biome_source");
+            oldSlots.addProperty("fairy_chimneys", "realistic_worldgen:fairy_chimneys");
+            var oldSource = (PlanetBiomeSource) survey.decode(legacy).getBiomeSource();
+            assertEquals(source.possibleBiomes(), oldSource.possibleBiomes(), size);
             // New worlds opt into the independent surface rules.
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("moor_delta_claims"), size);
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("malpais_claims"), size);
