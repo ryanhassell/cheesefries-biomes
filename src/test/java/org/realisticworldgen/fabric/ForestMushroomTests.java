@@ -112,6 +112,42 @@ class ForestMushroomTests {
         assertEquals(.50, (double) stumpRed / stumpCaps, .10);
     }
 
+    @Test void shadedStumpMovesOneCapWithoutGrowingTheCluster() throws IOException {
+        var survey = new BiomeSurvey(ROOT);
+        var stump = new Plot(survey, -1, Biomes.TAIGA, 3);
+        stump.stump(8, Blocks.OAK_LOG);
+        var cap = new BlockPos(-8, 146, 8);
+        long seed = opportunity(-1);
+        var beside = stump.run(seed, WET, 12);
+        assertFalse(beside.isEmpty());
+        assertFalse(beside.containsKey(cap)); // no trustworthy light yet
+        stump.setLightCorrect(true);
+        assertEquals(beside, stump.run(seed, WET, 13));
+        int moved = 0;
+        for (int s = 0; s < 128; s++) {
+            var bright = stump.run(s, WET, 13);
+            var shaded = stump.run(s, WET, 12);
+            assertEquals(bright.size(), shaded.size());
+            assertEquals(java.util.Collections.frequency(bright.values(), Blocks.RED_MUSHROOM),
+                    java.util.Collections.frequency(shaded.values(), Blocks.RED_MUSHROOM));
+            if (shaded.containsKey(cap)) {
+                moved++;
+                assertEquals(1, shaded.keySet().stream().filter(p -> !bright.containsKey(p)).count());
+                assertTrue(shaded.keySet().stream().anyMatch(p -> p.distManhattan(cap.below()) == 1));
+            } else assertEquals(bright, shaded);
+        }
+        assertTrue(moved > 20);
+        assertEquals(stump.run(seed, WET, 12), stump.run(seed, WET, 12));
+        assertFalse(stump.run(seed, new ForestMushrooms.Stand(143, .7, 1), 12).containsKey(cap));
+        stump.setBlockState(cap.above(3), Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(BlockStateProperties.PERSISTENT, true), 0);
+        assertFalse(stump.run(seed, WET, 0).containsKey(cap));
+        stump.setBlockState(cap.above(3), Blocks.OAK_LEAVES.defaultBlockState(), 0);
+        stump.setBlockState(cap, Blocks.CHEST.defaultBlockState(), 0);
+        assertTrue(stump.run(seed, WET, 0).isEmpty());
+        assertTrue(stump.getBlockState(cap).is(Blocks.CHEST));
+    }
+
     @Test void seamBiomeAndOccupiedFloorGuards() throws IOException {
         var survey = new BiomeSurvey(ROOT);
         long seed = opportunity(-1);
@@ -164,10 +200,18 @@ class ForestMushroomTests {
         }
 
         Map<BlockPos, Block> run(long seed, ForestMushrooms.Stand stand) {
+            return run(seed, stand, 15);
+        }
+
+        Map<BlockPos, Block> run(long seed, ForestMushrooms.Stand stand, int light) {
             Heights.top(this, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0, 0);
             Heights.top(this, Heightmap.Types.WORLD_SURFACE, x0, 0);
             recording = true;
-            ForestMushrooms.place(CONFIG, this, seed, (x, z) -> stand);
+            ForestMushrooms.place(CONFIG, this, seed, (x, z) -> stand, p -> {
+                assertEquals(getPos().pack(), ChunkPos.pack(p));
+                assertEquals(146, p.getY());
+                return light;
+            });
             recording = false;
             assertTrue(caps.isEmpty() || caps.size() >= 2 && caps.size() <= 7);
             assertTrue(before.size() - caps.size() <= 3);
@@ -193,8 +237,14 @@ class ForestMushroomTests {
                 } else {
                     assertTrue(current.is(Blocks.AIR));
                     assertTrue(state.is(Blocks.BROWN_MUSHROOM) || state.is(Blocks.RED_MUSHROOM));
-                    assertEquals(145, p.getY());
-                    assertTrue(getBlockState(p.below()).is(BlockTags.OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT));
+                    if (p.getY() == 146) {
+                        var log = getBlockState(p.below());
+                        assertTrue(log.is(Blocks.OAK_LOG));
+                        assertEquals(Direction.Axis.Y, log.getValue(BlockStateProperties.AXIS));
+                    } else {
+                        assertEquals(145, p.getY());
+                        assertTrue(getBlockState(p.below()).is(BlockTags.OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT));
+                    }
                     caps.put(p.immutable(), state.getBlock());
                 }
             }

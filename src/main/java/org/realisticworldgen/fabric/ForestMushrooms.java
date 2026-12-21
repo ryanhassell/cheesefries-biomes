@@ -2,6 +2,7 @@ package org.realisticworldgen.fabric;
 
 import java.util.ArrayList;
 import java.util.Set;
+import java.util.function.ToIntFunction;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.minecraft.core.BlockPos;
@@ -14,6 +15,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SupportType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -41,7 +43,7 @@ public final class ForestMushrooms implements ModInitializer {
                     var model = generator.model();
                     var column = model.column(x, z);
                     return new Stand(column.height(), column.moisture(), TreeHollows.rate(model, x, z));
-                });
+                }, p -> level.getRawBrightness(p, 0));
             }
         });
     }
@@ -77,7 +79,7 @@ public final class ForestMushrooms implements ModInitializer {
                 ^ x * 0x9e3779b97f4a7c15L ^ z * 0x632be59bd9b4e019L) >>> 1;
     }
 
-    static void place(PlanetConfig config, ChunkAccess chunk, long seed, Sample sample) {
+    static void place(PlanetConfig config, ChunkAccess chunk, long seed, Sample sample, ToIntFunction<BlockPos> light) {
         var cell = chunk.getPos();
         long key = key(config, seed, cell.x(), cell.z());
         double roll = Noise.unit(key);
@@ -103,7 +105,7 @@ public final class ForestMushrooms implements ModInitializer {
             if (vertical(state)) {
                 var base = deadWood(chunk, top, state);
                 if (base != null && chunk.getBiome(x, base.getY(), z) == wood) {
-                    cluster(chunk, wood, base, true, sample.at(x, z), key, roll);
+                    cluster(chunk, wood, base, true, sample.at(x, z), key, roll, light);
                     return;
                 }
             } else if (floor == null && roll < .20 && soil(state)
@@ -113,7 +115,7 @@ public final class ForestMushrooms implements ModInitializer {
             }
         }
         if (floor != null && !heavyFloor(wood))
-            cluster(chunk, wood, floor, false, sample.at(floor.getX(), floor.getZ()), key, roll);
+            cluster(chunk, wood, floor, false, sample.at(floor.getX(), floor.getZ()), key, roll, light);
     }
 
     private static boolean vertical(BlockState state) {
@@ -151,9 +153,10 @@ public final class ForestMushrooms implements ModInitializer {
     }
 
     private static void cluster(ChunkAccess chunk, Holder<Biome> wood, BlockPos base, boolean dead,
-                                Stand stand, long key, double roll) {
+                                Stand stand, long key, double roll, ToIntFunction<BlockPos> light) {
         if (Math.abs(stand.height() - base.getY()) > 1 || (!dead && stand.moisture() < .55)) return;
-        double fungal = stand.rot() * (dead ? shade(chunk, base) / 3.0 : 1);
+        int cover = dead ? shade(chunk, base) : 3;
+        double fungal = stand.rot() * (cover / 3.0);
         if (roll >= (dead ? .20 + .40 * fungal : .03 + .17 * fungal)) return;
 
         // An off-centre clump against one side of the wood. Commit only when a pair can survive.
@@ -184,14 +187,31 @@ public final class ForestMushrooms implements ModInitializer {
             sites.add(p);
         }
         if (sites.size() < 2) return;
+        // Move the last cap, keeping the connected floor cluster, its palette and the total count.
+        boolean crown = dead && cover == 3 && base.getY() <= stand.height()
+                && sites.getFirst().distManhattan(base) == 1 && shadedStump(chunk, wood, base.above(), light);
         for (var p : sites) {
-            if (chunk.getBlockState(p).is(Blocks.GRASS_BLOCK))
+            boolean onStump = crown && p.equals(sites.getLast());
+            if (!onStump && chunk.getBlockState(p).is(Blocks.GRASS_BLOCK))
                 chunk.setBlockState(p, Blocks.PODZOL.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
             int local = (p.getX() - base.getX()) * 7 + p.getZ() - base.getZ();
             var cap = Noise.unit(key ^ (0x524544L + local)) < (dead ? .5 : .25)
                     ? Blocks.RED_MUSHROOM : Blocks.BROWN_MUSHROOM;
-            chunk.setBlockState(p.above(), cap.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
+            chunk.setBlockState(onStump ? base.above(2) : p.above(), cap.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
         }
+    }
+
+    // Only deadWood's one-block stump has air here. Use vanilla mushroom spread's raw light
+    // and upward centre support checks without requesting a level chunk during generation.
+    private static boolean shadedStump(ChunkAccess chunk, Holder<Biome> wood, BlockPos stump,
+                                       ToIntFunction<BlockPos> light) {
+        var cap = stump.above();
+        if (cap.getY() > chunk.getMaxY() || !chunk.isLightCorrect() || !air(chunk, stump)
+                || chunk.getBiome(stump.getX(), stump.getY(), stump.getZ()) != wood
+                || chunk.getBiome(cap.getX(), cap.getY(), cap.getZ()) != wood) return false;
+        var log = chunk.getBlockState(stump);
+        return vertical(log) && log.isFaceSturdy(chunk, stump, Direction.UP, SupportType.CENTER)
+                && light.applyAsInt(cap) < 13;
     }
 
     private static boolean touches(java.util.List<BlockPos> sites, BlockPos p) {
