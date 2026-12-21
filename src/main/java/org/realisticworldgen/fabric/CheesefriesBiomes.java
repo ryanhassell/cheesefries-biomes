@@ -14,7 +14,8 @@ public final class CheesefriesBiomes implements ModInitializer {
     @Override public void onInitialize() {
         enable("planet_presets");
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
-            if (generated && level.getChunkSource().getGenerator() instanceof PlanetChunkGenerator generator) {
+            if (generated && DecorationOrigin.allows(chunk)
+                    && level.getChunkSource().getGenerator() instanceof PlanetChunkGenerator generator) {
                 MoorBracken.place(generator, chunk, level.getSeed());
                 ForestBerryGaps.place(generator, chunk, level.getSeed());
                 LomasForage.place(generator, chunk, level.getSeed());

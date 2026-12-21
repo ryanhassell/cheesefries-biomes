@@ -20,7 +20,8 @@ public final class TiankengVines implements ModInitializer {
 
     @Override public void onInitialize() {
         ServerChunkEvents.CHUNK_GENERATE.register((level, chunk) -> {
-            if (level.getChunkSource().getGenerator() instanceof PlanetChunkGenerator generator)
+            if (DecorationOrigin.allows(chunk)
+                    && level.getChunkSource().getGenerator() instanceof PlanetChunkGenerator generator)
                 place(generator, chunk, level.getSeed(), TepuiContent.HANGING_MOSS);
         });
     }

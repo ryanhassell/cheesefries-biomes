@@ -36,9 +36,10 @@ public final class ForestMushrooms implements ModInitializer {
             "brown_mushroom_swamp", "red_mushroom_swamp");
 
     @Override public void onInitialize() {
-        // Fabric fires GENERATE after LOAD, never on a saved chunk. Finished trees and berries win.
+        // GENERATE follows LOAD, so finished trees and berries win. Retrogen can fire both events.
         ServerChunkEvents.CHUNK_GENERATE.register((level, chunk) -> {
-            if (level.getChunkSource().getGenerator() instanceof PlanetChunkGenerator generator) {
+            if (DecorationOrigin.allows(chunk)
+                    && level.getChunkSource().getGenerator() instanceof PlanetChunkGenerator generator) {
                 place(generator.config, chunk, level.getSeed(), (x, z) -> {
                     var model = generator.model();
                     var column = model.column(x, z);
