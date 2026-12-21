@@ -1,0 +1,18 @@
+package org.realisticworldgen.biomes.mixin;
+
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.minecraft.world.entity.animal.bee.Bee;
+import net.minecraft.world.level.block.state.BlockState;
+import org.realisticworldgen.fabric.ProteaBlock;
+import org.realisticworldgen.fabric.ProteaNectar;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+@Mixin(Bee.class)
+abstract class ProteaPollinationMixin {
+    // Only extend vanilla's existing flower search. Leave navigation, weather and nectar timing alone.
+    @ModifyReturnValue(method = "attractsBees", at = @At("RETURN"))
+    private static boolean biomes$proteaHead(boolean vanilla, BlockState state) {
+        return vanilla || (state.getBlock() instanceof ProteaBlock && ProteaNectar.available(state));
+    }
+}
