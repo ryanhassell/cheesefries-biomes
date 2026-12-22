@@ -16,7 +16,8 @@
       "org.realisticworldgen.fabric.TiankengVines"
     ],
     "client": [
-      "org.realisticworldgen.biomes.client.BubbleLakeVoice"
+      "org.realisticworldgen.biomes.client.BubbleLakeVoice",
+      "org.realisticworldgen.client.MalpaisSteam"
     ]
   },
   "mixins": ["cheesefries_biomes.mixins.json", "cheesefries_biomes.birds.mixins.json", "cheesefries_biomes.plants.mixins.json", "cheesefries_biomes.lakes.mixins.json"],
