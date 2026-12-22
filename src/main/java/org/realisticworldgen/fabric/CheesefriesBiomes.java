@@ -19,6 +19,7 @@ public final class CheesefriesBiomes implements ModInitializer {
                 MoorBracken.place(generator, chunk, level.getSeed());
                 ForestBerryGaps.place(generator, chunk, level.getSeed());
                 LomasForage.place(generator, chunk, level.getSeed());
+                MoorGrus.place(generator, chunk, level.getSeed());
             }
         });
         if (FabricLoader.getInstance().isModLoaded("cheesefries_mobs")) enable("animal_spawns");
