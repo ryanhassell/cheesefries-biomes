@@ -968,6 +968,12 @@ class PlanetPresetTests {
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("moor_delta_claims"), size);
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("malpais_claims"), size);
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("bubble_lake_claims"), size);
+            // Only paired presets supply the Gale Steppe biome. Both kinds of new
+            // planet enable old-growth snags. Leave that shared field in the full diff.
+            var generator = preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld")
+                    .getAsJsonObject("generator");
+            assertEquals(new com.google.gson.JsonPrimitive(true), generator.remove("gale_steppe_rims"), size);
+            assertEquals(new com.google.gson.JsonPrimitive(true), generator.get("old_growth_snags"), size);
             // The unprefixed resource belongs to the World Generator dependency.
             try (var stream = PlanetChunkGenerator.class.getResourceAsStream("/" + file)) {
                 assertNotNull(stream, file);

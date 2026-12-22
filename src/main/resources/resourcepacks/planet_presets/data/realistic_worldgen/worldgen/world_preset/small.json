@@ -19,6 +19,8 @@
         "sub_biomes": true,
         "rock_strata": true,
         "glow_cave_details": true,
+        "gale_steppe_rims": true,
+        "old_growth_snags": true,
         "planet": {
           "side": 16384,
           "sea_level": 63,
