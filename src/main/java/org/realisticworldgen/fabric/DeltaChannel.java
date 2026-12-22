@@ -9,7 +9,9 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.realisticworldgen.planet.Noise;
@@ -77,7 +79,8 @@ public final class DeltaChannel {
                 if (water == null || Math.abs(water.getY() + 1 - feet.getY()) > 3) continue;
                 var state = reed || lily ? channel.getBlockState(water) : plant;
                 boolean grass = state.is(Blocks.SEAGRASS);
-                if ((!reed && !grass && !state.is(Blocks.WATER)) || !state.getFluidState().isSource()) continue;
+                boolean tall = state.is(Blocks.TALL_SEAGRASS);
+                if ((!reed && !grass && !tall && !state.is(Blocks.WATER)) || !state.getFluidState().isSource()) continue;
                 var biome = channel.getBiome(x, water.getY(), z);
                 if (!biome.is(DELTA) && (!biome.is(BiomeTags.IS_RIVER) || biome.is(BubbleLakeIce.LAKE))) continue;
                 var bank = water.relative(out.getOpposite());
@@ -89,12 +92,38 @@ public final class DeltaChannel {
                     double separation = answerTo.distSqr(pos);
                     if (separation < 9 || separation > 144) continue;
                 }
+                if (tall || (cue != Cue.WATER && !grass && !reed && !lily)) {
+                    grass = grassBed(channel, water, state);
+                    if (tall && !grass) continue;
+                }
                 if (cue == Cue.WATER || lily || grass || reed || foot.is(Blocks.SUGAR_CANE) || foot.is(RUSH))
                     return new Call(pos, cue);
                 if (bare == null) bare = pos;
             }
         }
         return bare == null || answerTo != null ? null : new Call(bare, Cue.WATER);
+    }
+
+    // SB-ID2 channels run two to four blocks deep. Follow only clear source
+    // water to a rooted bed. A tall blade can reach the surface in two blocks.
+    private static boolean grassBed(ChunkAccess channel, BlockPos pos, BlockState state) {
+        for (int depth = 1; depth <= 4 && pos.getY() > channel.getMinY(); depth++) {
+            if (state.is(Blocks.TALL_SEAGRASS)) {
+                if (depth == 4 || state.getValue(DoublePlantBlock.HALF) != DoubleBlockHalf.UPPER) return false;
+                pos = pos.below();
+                var root = channel.getBlockState(pos);
+                if (pos.getY() <= channel.getMinY() || !root.is(Blocks.TALL_SEAGRASS)
+                        || root.getValue(DoublePlantBlock.HALF) != DoubleBlockHalf.LOWER) return false;
+            } else if (!state.is(Blocks.SEAGRASS)) {
+                if (depth == 4 || !state.is(Blocks.WATER) || !state.getFluidState().isSource()) return false;
+                pos = pos.below();
+                state = channel.getBlockState(pos);
+                continue;
+            }
+            var bed = channel.getBlockState(pos.below());
+            return bankMaterial(bed) || bed.is(Blocks.CLAY);
+        }
+        return false;
     }
 
     // RiverMarginDecoration and hand planting both use a dry head and at most one middle.
