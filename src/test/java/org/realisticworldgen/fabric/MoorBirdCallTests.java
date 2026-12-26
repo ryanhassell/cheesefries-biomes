@@ -95,6 +95,55 @@ class MoorBirdCallTests {
         assertNull(call(both, feet));
     }
 
+    @Test void exposedHeatherOnlyFillsASilentSlotAndYieldsToABog() throws IOException {
+        var survey = new BiomeSurvey(ROOT);
+        var moor = survey.biomes.get(MoorBirdCall.MOOR).orElseThrow();
+        var bog = survey.biomes.get(Identifier.parse("realistic_worldgen:peat_bog")).orElseThrow();
+        var plains = survey.biomes.get(Biomes.PLAINS).orElseThrow();
+        var palette = PalettedContainerFactory.create(survey.biomes);
+        var heights = LevelHeightAccessor.create(128, 32);
+        var west = new ProtoChunk(new ChunkPos(-1, 0), UpgradeData.EMPTY, heights, palette, null);
+        var east = new ProtoChunk(new ChunkPos(0, 0), UpgradeData.EMPTY, heights, palette, null);
+        for (var chunk : List.of(west, east)) {
+            chunk.fillBiomes((x, y, z) -> moor);
+            chunk.setPersistedStatus(ChunkStatus.FEATURES);
+        }
+        var feet = new BlockPos(-2, 145, 8);
+        var shrub = feet.east(8);
+        var lawn = feet.west(8).below();
+        MoorBirdCall.Loaded both = (x, z) -> z != 0 ? null : x == -1 ? west : x == 0 ? east : null;
+        // Distinct vanilla stand-ins for heather, peat and moss under vanilla bootstrap.
+        east.setBlockState(shrub, Blocks.BUSH.defaultBlockState(), 0);
+        east.setBlockState(shrub.below(), Blocks.OAK_PLANKS.defaultBlockState(), 0);
+        assertNull(select(both, feet, 0));
+        east.setBlockState(shrub.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 0);
+        assertNull(call(both, feet));
+        var grouse = new MoorBirdCall.Call(shrub, true);
+        assertEquals(grouse, select(both, feet, 0));
+        assertNull(select((x, z) -> x == -1 ? west : null, feet, 0));
+        assertNull(select(both, feet.below(4), 0));
+        east.setBlockState(shrub.above(2), Blocks.SNOW.defaultBlockState(), 0);
+        assertNull(select(both, feet, 0));
+        east.setBlockState(shrub.above(2), Blocks.AIR.defaultBlockState(), 0);
+        east.fillBiomes((x, y, z) -> plains);
+        assertNull(select(both, feet, 0));
+        east.fillBiomes((x, y, z) -> moor);
+        west.fillBiomes((x, y, z) -> plains);
+        assertNull(select(both, feet, 0));
+        west.fillBiomes((x, y, z) -> x < -6 ? bog : moor);
+        west.setBlockState(lawn, Blocks.MOSS_BLOCK.defaultBlockState(), 0);
+        assertEquals(grouse, select(both, feet, 0));
+        west.setBlockState(lawn.below(), Blocks.PODZOL.defaultBlockState(), 0);
+        for (long time = 0; time < 2000; time += 20)
+            assertEquals(new MoorBirdCall.Call(lawn.above(), false), select(both, feet, time));
+        west.setBlockState(lawn, Blocks.AIR.defaultBlockState(), 0);
+        assertEquals(grouse, select(both, feet, 0));
+    }
+
+    private static MoorBirdCall.Call select(MoorBirdCall.Loaded loaded, BlockPos feet, long time) {
+        return MoorBirdCall.select(loaded, feet, time, Blocks.MOSS_BLOCK, Blocks.NETHERRACK, Blocks.PODZOL, Blocks.BUSH);
+    }
+
     private static BlockPos call(MoorBirdCall.Loaded loaded, BlockPos feet) {
         return MoorBirdCall.source(loaded, feet, 1200L, Blocks.MOSS_BLOCK, Blocks.NETHERRACK, Blocks.PODZOL);
     }
