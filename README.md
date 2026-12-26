@@ -1,4 +1,4 @@
-# Cheesefries’ Biomes 0.6.89
+# Cheesefries’ Biomes 0.6.90
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -12,11 +12,17 @@ Break the ice over a shallow gas seep on a frozen Bubble Lake to see a few bubbl
 
 The included planet presets enable the custom palette automatically. Add Mobs to enable habitat-specific animal spawns. With Biomes alone on the base pair, the custom biomes keep their vanilla spawn entries.
 
+## At an oasis or swiftlet roost
+
+A harvested date cluster restores two hunger points. Hold use in the air to eat it, or aim under a palm log or jungle leaves to hang it again.
+
+To watch a swiftlet nest up close, hold a spyglass in your main hand and use it on the occupied cup. You can zoom in on eggs and nestlings without taking an egg. An empty hand still collects an egg.
+
 ## Install
 
-Use Core 0.14.89 and World Generator 0.15.89. Choose a Planet preset in the World tab.
+Use Core 0.14.90 and World Generator 0.15.90. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.89.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.90.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -28,7 +34,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.89 · World Generator 0.15.89 · Biomes 0.6.89 · Mobs 0.62.89 · Weather & Effects 0.1.89
+Core 0.14.90 · World Generator 0.15.90 · Biomes 0.6.90 · Mobs 0.62.90 · Weather & Effects 0.1.90
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>

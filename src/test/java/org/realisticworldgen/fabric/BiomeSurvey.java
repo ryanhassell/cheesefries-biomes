@@ -172,6 +172,10 @@ final class BiomeSurvey {
         return HolderLookup.Provider.create(Stream.concat(others, Stream.of(placed)));
     }
 
+    JsonObject encode(PlanetChunkGenerator generator) {
+        return PlanetChunkGenerator.CODEC.codec().encodeStart(ops, generator).getOrThrow().getAsJsonObject();
+    }
+
     PlanetChunkGenerator decode(JsonObject preset) {
         var generator = preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld").get("generator");
         return PlanetChunkGenerator.CODEC.codec().parse(ops, generator).getOrThrow();

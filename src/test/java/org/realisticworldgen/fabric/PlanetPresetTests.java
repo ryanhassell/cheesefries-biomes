@@ -979,6 +979,27 @@ class PlanetPresetTests {
         });
     }
 
+    @Test void alpineBedsAreSavedPerWorldAndUnaffectedBySettingsEdits() throws IOException {
+        for (String size : List.of("small", "medium", "large", "very_large")) {
+            var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json"));
+            var overworld = preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
+            var json = overworld.getAsJsonObject("generator");
+            String key = "alpine_lake_beds";
+            assertEquals(new JsonPrimitive(true), json.get(key), size);
+            for (Boolean flag : new Boolean[]{true, null, false}) {
+                if (flag == null) json.remove(key);
+                else json.addProperty(key, flag);
+                var original = survey.decode(preset);
+                var saved = survey.encode(original.withConfig(original.config));
+                if (Boolean.TRUE.equals(flag)) assertEquals(new JsonPrimitive(true), saved.get(key), size);
+                else assertFalse(saved.has(key), size);
+                var replay = preset.deepCopy();
+                replay.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld").add("generator", saved);
+                assertEquals(saved, survey.encode(survey.decode(replay)), size);
+            }
+        }
+    }
+
     @Test void overridesOnlyAddNamedSlotsAndEnableSurfaceClaims() throws IOException {
         for (String size : List.of("small", "medium", "large", "very_large")) {
             String file = PRESETS + size + ".json";
