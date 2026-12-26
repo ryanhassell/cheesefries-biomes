@@ -1,8 +1,8 @@
-# Cheesefries’ Biomes 0.6.93
+# Cheesefries’ Biomes 0.6.94
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
-Explore 63 custom biomes on finite planets. Follow rivers into wetlands, look for kelp forests along cold coasts, or descend into crystal caves and underground lakes.
+Explore 62 custom biomes on finite planets. Older saves keep the Dry Valleys biome definition. Follow rivers into wetlands, look for kelp forests along cold coasts, or descend into crystal caves and underground lakes.
 
 Mining selenite while standing inside a hot Crystal Cave gives a short reminder that the heat makes you hungry faster. The reminder appears at most once every two minutes in Survival.
 
@@ -34,11 +34,15 @@ Find an Aragonite Bush on a cave ledge or an Anthodite Tuft overhead. Collect ei
 
 New Planet presets keep shallow channels inside the Inland Delta habitat. With Mobs installed, look for catfish, hippos and painted turtles there. Existing worlds retain the biome settings saved when they were created.
 
+## Matching the 26.4.1 pack
+
+This compatibility release uses the matching Core and World Generator. It keeps the existing biome definitions, blocks and saved terrain. With Mobs installed, look for cave olms in sheltered pools under a Cascade Gorge and for bats and oilbirds in the dark chambers of the Subterranean Delta.
+
 ## Install
 
-Use Core 0.14.93 and World Generator 0.15.93. Choose a Planet preset in the World tab.
+Use Core 0.14.94 and World Generator 0.15.94. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.93.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.94.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -50,7 +54,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.93 · World Generator 0.15.93 · Biomes 0.6.93 · Mobs 0.62.93 · Weather & Effects 0.1.93
+Core 0.14.94 · World Generator 0.15.94 · Biomes 0.6.94 · Mobs 0.62.94 · Weather & Effects 0.1.94
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>
