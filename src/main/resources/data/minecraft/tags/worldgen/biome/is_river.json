@@ -1,11 +1,6 @@
 {
   "replace": false,
   "values": [
-    "realistic_worldgen:muddy_river",
-    "realistic_worldgen:clear_river",
-    "realistic_worldgen:blackwater_river",
-    "realistic_worldgen:meltwater_river",
-    "realistic_worldgen:tufa_river",
     "realistic_worldgen:bubble_lakes"
   ]
 }

@@ -60,6 +60,8 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.material.FluidState;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.planet.PlanetConfig;
+import org.realisticworldgen.planet.PlanetModel;
 import org.realisticworldgen.planet.riverform.RiverType.WaterClass;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.realisticworldgen.fabric.BiomePackTests.*;
@@ -93,7 +95,7 @@ class PlanetPresetTests {
                 () -> assertFalse(beach.is(BiomeTags.IS_RIVER)),
                 () -> assertTrue(cave.is(family)),
                 () -> assertFalse(cave.is(BiomeTags.IS_RIVER)),
-                () -> assertEquals(8, survey.biomes.listElements().filter(h -> h.is(BiomeTags.IS_RIVER)).count()));
+                () -> assertEquals(3, survey.biomes.listElements().filter(h -> h.is(BiomeTags.IS_RIVER)).count()));
     }
 
     @Test void presetBiomesUseTheTaggedSurveyRegistry() throws IOException {
@@ -776,7 +778,7 @@ class PlanetPresetTests {
             assertTrue(cave.is(Biomes.ICE_CAVES), size);
             assertTrue(source.possibleBiomes().contains(cave), size);
             for (var slot : PlanetBiomeSource.Named.values()) {
-                assertFalse(source.named(slot).orElseThrow().is(Biomes.ICE_CAVES), size + " " + slot);
+                assertFalse(source.named(slot).filter(holder -> holder.is(Biomes.ICE_CAVES)).isPresent(), size + " " + slot);
             }
         }
     }
@@ -911,27 +913,64 @@ class PlanetPresetTests {
         }));
     }
 
-    @Test void riverClassesSelectTheirOwnWaterPaletteAcrossPresets() throws IOException {
-        var colors = Map.of(WaterClass.MUDDY, 0xa88a55, WaterClass.CLEAR, 0x2fa6b8,
-                WaterClass.BLACK, 0x5e4326, WaterClass.MILKY, 0xa6d8d4, WaterClass.TURQUOISE, 0x1ee3d3);
+    @Test void allSurfaceRiverClassesUseVanillaRiverOrFrozenRiverAcrossPresets() throws IOException {
         for (String size : List.of("small", "medium", "large", "very_large")) {
             var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json"));
             var source = (PlanetBiomeSource) survey.decode(preset).getBiomeSource();
-            colors.forEach((water, color) -> {
+            for (var water : WaterClass.values()) {
                 var reach = new RiverWaterClasses.Reach(water, false);
                 var open = source.riverFor(reach, false, () -> false);
+                assertTrue(open.is(Biomes.RIVER), size + " " + water);
                 assertTrue(open.is(BiomeTags.IS_RIVER), size + " " + water);
-                assertEquals(color.intValue(), open.value().getWaterColor() & 0xffffff, size + " " + water);
                 assertTrue(source.riverFor(reach, true, () -> false).is(Biomes.FROZEN_RIVER));
                 assertEquals(open, source.riverFor(reach, true, () -> true));
-            });
+                var heated = new RiverWaterClasses.Reach(water, true);
+                assertEquals(open, source.riverFor(heated, true, () -> false));
+            }
         }
+    }
+
+    @Test void aDryCornerDoesNotPutForestOverALakeOrOpenSea() throws IOException {
+        var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + "small.json"));
+        var source = (PlanetBiomeSource) survey.decode(preset).getBiomeSource();
+        var config = new PlanetConfig(4096, 32, 8, .7, 1, .45, 63, PlanetConfig.Topology.BOUNDED, true);
+        var planet = new PlanetModel(847, config);
+        source.bind(planet);
+        var lookup = BiomeSurvey.Lookup.create(847, -64, 768, source.createResolver(null));
+        var ocean = new BlockPos(1698, 63, -206);
+        var water = Map.of(ocean, "minecraft:lukewarm_ocean",
+                new BlockPos(1058, 66, -1390), "minecraft:frozen_river",
+                new BlockPos(1058, 66, -1358), "realistic_worldgen:bubble_lakes");
+        water.forEach((pos, name) -> {
+            var corner = planet.column(pos.getX() - 2, pos.getZ() - 2);
+            var middle = planet.column(pos.getX(), pos.getZ());
+            assertFalse(Double.isFinite(corner.water()));
+            assertTrue(middle.water() >= middle.top(63) + 1);
+            assertEquals(name, lookup.raw(pos), pos.toString());
+            assertEquals(name, lookup.block(pos), pos.toString());
+        });
+        assertEquals("minecraft:stony_shore", lookup.block(new BlockPos(1694, 63, -210)));
+        assertEquals("minecraft:beach", lookup.raw(new BlockPos(1714, 63, -1374)));
+        assertEquals("minecraft:lush_caves", lookup.block(ocean.atY(22)));
+    }
+
+    @Test void waterMaterialCannotConsumeMarshBedsOrDryGround() {
+        var water = Blocks.WATER.defaultBlockState();
+        var ground = Blocks.STONE.defaultBlockState();
+        for (var key : List.of(Biomes.SWAMP, Biomes.MANGROVE_SWAMP)) {
+            var marsh = survey.biomes.get(key).orElseThrow();
+            for (boolean submerged : new boolean[]{false, true})
+                assertTrue(GroundCover.waterOnFloor(marsh, ground, water, submerged).is(Blocks.MUD));
+        }
+        var plains = survey.biomes.get(Biomes.PLAINS).orElseThrow();
+        assertSame(ground, GroundCover.waterOnFloor(plains, ground, water, false));
+        var ocean = survey.biomes.get(Biomes.FROZEN_OCEAN).orElseThrow();
+        assertSame(water, GroundCover.waterOnFloor(ocean, ground, water, true));
     }
 
     @Test void underwaterVisibilityStillScalesWithBaseDistance() {
         var end = EnvironmentAttributes.WATER_FOG_END_DISTANCE;
-        var multipliers = Map.of("blackwater_river", 0.4f, "glacial_flour_lakes", 0.3f,
-                "meltwater_river", 0.3f, "muddy_river", 0.5f, "peat_bog", 0.55f);
+        var multipliers = Map.of("glacial_flour_lakes", 0.3f, "peat_bog", 0.55f);
         multipliers.forEach((name, factor) -> {
             var biome = survey.biomes.getValue(Identifier.fromNamespaceAndPath("realistic_worldgen", name));
             for (float base : new float[]{48, 96}) {
@@ -949,6 +988,10 @@ class PlanetPresetTests {
                     .getAsJsonObject("generator").getAsJsonObject("biome_source");
             var seen = new HashSet<Identifier>();
             for (var slot : PlanetBiomeSource.Named.values()) {
+                if (RiverWaterClasses.BIOMES.contains(slot)) {
+                    assertFalse(source.has(slot), size + " retired " + slot.field);
+                    continue;
+                }
                 assertTrue(source.has(slot), size + " missing " + slot.field);
                 var holder = source.named(slot).orElseThrow();
                 var id = holder.unwrapKey().orElseThrow().identifier();
@@ -956,7 +999,7 @@ class PlanetPresetTests {
                 assertTrue(seen.add(id), size + " duplicate " + id);
                 assertEquals(id.toString(), slots.remove(slot.field).getAsString(), size + " " + slot.field);
             }
-            assertEquals(68, seen.size(), size);
+            assertEquals(63, seen.size(), size);
             // Saved presets may still contain a removed optional field.
             var legacy = read(ROOT.resolve("resourcepacks/planet_presets").resolve(file));
             var oldSlots = legacy.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld")

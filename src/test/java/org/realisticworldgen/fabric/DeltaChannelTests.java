@@ -3,7 +3,6 @@ package org.realisticworldgen.fabric;
 import java.io.IOException;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biomes;
@@ -46,7 +45,7 @@ class DeltaChannelTests {
         var survey = new BiomeSurvey(ROOT);
         var delta = survey.biomes.get(DeltaChannel.DELTA).orElseThrow();
         var river = survey.biomes.get(Biomes.RIVER).orElseThrow();
-        var muddy = survey.biomes.get(Identifier.parse("realistic_worldgen:muddy_river")).orElseThrow();
+        var frozen = survey.biomes.get(Biomes.FROZEN_RIVER).orElseThrow();
         var plains = survey.biomes.get(Biomes.PLAINS).orElseThrow();
         var lake = survey.biomes.get(BubbleLakeIce.LAKE).orElseThrow();
         var palette = PalettedContainerFactory.create(survey.biomes);
@@ -80,7 +79,7 @@ class DeltaChannelTests {
         west.setBlockState(soil.above(2), Blocks.AIR.defaultBlockState(), 0);
         west.setBlockState(soil.above(), Blocks.AIR.defaultBlockState(), 0);
         east.setBlockState(pos, Blocks.LILY_PAD.defaultBlockState(), 0);
-        east.fillBiomes((x, y, z) -> muddy);
+        east.fillBiomes((x, y, z) -> frozen);
         assertEquals(BIRD, DeltaChannel.listen(both, feet, t, 6000, 0, null).cue());
         for (var other : List.of(lake, plains)) {
             east.fillBiomes((x, y, z) -> other);

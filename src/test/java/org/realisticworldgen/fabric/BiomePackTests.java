@@ -28,10 +28,11 @@ class BiomePackTests {
                     entries.map(p -> p.getFileName().toString()).collect(Collectors.toSet()));
         }
         try (var entries = Files.list(ROOT.resolve(BIOMES))) {
-            // 68 active biomes and one silent registry entry for existing chunk palettes.
-            assertEquals(69, entries.filter(p -> p.toString().endsWith(".json")).count());
+            // 63 active biomes and one silent registry entry for existing chunk palettes.
+            assertEquals(64, entries.filter(p -> p.toString().endsWith(".json")).count());
         }
-        assertFalse(Files.exists(ROOT.resolve(BIOMES).resolve("ice_caves.json")));
+        for (var retired : Set.of("ice_caves", "muddy_river", "clear_river", "blackwater_river", "meltwater_river", "tufa_river"))
+            assertFalse(Files.exists(ROOT.resolve(BIOMES).resolve(retired + ".json")), retired);
         assertFalse(read(ROOT.resolve("data/minecraft/tags/worldgen/biome/is_overworld.json"))
                 .toString().contains("realistic_worldgen:ice_caves"));
         for (String name : Set.of("small", "medium", "large", "very_large")) {

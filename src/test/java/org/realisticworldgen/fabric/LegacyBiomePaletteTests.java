@@ -74,6 +74,38 @@ class LegacyBiomePaletteTests {
         }
     }
 
+    @Test void mixedLegacyRiverKeysAndVanillaRiverSurviveNoiseAndBlockPaletteRoundTrips() {
+        var muddy = ResourceKey.create(Registries.BIOME, Identifier.parse("realistic_worldgen:muddy_river"));
+        var clear = ResourceKey.create(Registries.BIOME, Identifier.parse("realistic_worldgen:clear_river"));
+        var black = ResourceKey.create(Registries.BIOME, Identifier.parse("realistic_worldgen:blackwater_river"));
+        var melt = ResourceKey.create(Registries.BIOME, Identifier.parse("realistic_worldgen:meltwater_river"));
+        var tufa = ResourceKey.create(Registries.BIOME, Identifier.parse("realistic_worldgen:tufa_river"));
+        var before = registry(Biomes.PLAINS, Biomes.RIVER, Biomes.FROZEN_RIVER, muddy, clear, black, melt, tufa);
+        var after = registry(Biomes.PLAINS, Biomes.RIVER, Biomes.FROZEN_RIVER);
+        var writer = PalettedContainerFactory.create(before);
+        var reader = PalettedContainerFactory.create(after);
+        var keys = java.util.List.of(muddy, Biomes.RIVER, clear, black, melt, tufa, Biomes.FROZEN_RIVER);
+        for (boolean noise : new boolean[]{true, false}) {
+            var cells = noise ? writer.createForNoiseBiomes() : writer.createForBiomes();
+            var encoder = noise ? writer.noiseBiomeContainerCodec() : writer.biomeContainerCodec();
+            for (int i = 0; i < keys.size(); i++) cells.set(i % 4, 0, i / 4, before.getOrThrow(keys.get(i)));
+            var tag = encoder.encodeStart(NbtOps.INSTANCE, cells).getOrThrow();
+            var decoder = PalettedContainer.codecRO(LegacyBiomePalette.reading(after.holderByNameCodec()),
+                    noise ? reader.noiseBiomeStrategy() : reader.biomeStrategy(), reader.defaultBiome());
+            var migrated = decoder.parse(NbtOps.INSTANCE, tag).getOrThrow();
+            var saved = decoder.encodeStart(NbtOps.INSTANCE, migrated).getOrThrow();
+            assertFalse(saved.toString().contains("realistic_worldgen:"));
+            var vanilla = noise ? reader.noiseBiomeContainerCodec() : reader.biomeContainerCodec();
+            var reread = vanilla.parse(NbtOps.INSTANCE, saved).getOrThrow();
+            for (int i = 0; i < keys.size(); i++) {
+                var expected = keys.get(i) == Biomes.FROZEN_RIVER ? Biomes.FROZEN_RIVER : Biomes.RIVER;
+                assertTrue(migrated.get(i % 4, 0, i / 4).is(expected));
+                assertTrue(reread.get(i % 4, 0, i / 4).is(expected));
+            }
+            assertTrue(reread.get(3, 0, 1).is(Biomes.PLAINS));
+        }
+    }
+
     @Test void existingPackWinsAndOtherMissingKeysStayUnresolved() {
         var pack = registry(Biomes.PLAINS, OLD, Biomes.ICE_CAVES);
         var codec = LegacyBiomePalette.reading(pack.holderByNameCodec());

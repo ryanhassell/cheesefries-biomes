@@ -99,12 +99,7 @@
           "inland_delta": "realistic_worldgen:inland_delta",
           "heather_moor": "realistic_worldgen:heather_moor",
           "bubble_lake_claims": true,
-          "bubble_lakes": "realistic_worldgen:bubble_lakes",
-          "muddy_river": "realistic_worldgen:muddy_river",
-          "clear_river": "realistic_worldgen:clear_river",
-          "blackwater_river": "realistic_worldgen:blackwater_river",
-          "meltwater_river": "realistic_worldgen:meltwater_river",
-          "tufa_river": "realistic_worldgen:tufa_river"
+          "bubble_lakes": "realistic_worldgen:bubble_lakes"
         }
       }
     },
