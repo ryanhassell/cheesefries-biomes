@@ -13,7 +13,8 @@
     "main": [
       "org.realisticworldgen.fabric.CheesefriesBiomes",
       "org.realisticworldgen.fabric.ForestMushrooms",
-      "org.realisticworldgen.fabric.TiankengVines"
+      "org.realisticworldgen.fabric.TiankengVines",
+      "org.realisticworldgen.fabric.SeleniteHeatHint"
     ],
     "client": [
       "org.realisticworldgen.biomes.client.BubbleLakeVoice",
