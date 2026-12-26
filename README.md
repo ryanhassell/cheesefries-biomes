@@ -1,4 +1,4 @@
-# Cheesefries’ Biomes 0.6.96
+# Cheesefries’ Biomes 0.6.97
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -6,7 +6,7 @@ For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.17
 
 ## What’s new
 
-In the Inland Delta, listen near seagrass growing beside a gypsum bank. You can hear a kingfisher by day or frogs at night. The bare stone alone stays quiet.
+This compatibility update pairs Biomes with Core 0.14.97 and World Generator 0.15.97. It keeps the same biomes and saved terrain settings.
 
 ## Overview
 
@@ -50,9 +50,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.96 and World Generator 0.15.96. Choose a Planet preset in the World tab.
+Use Core 0.14.97 and World Generator 0.15.97. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.96.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.97.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -64,7 +64,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.96 · World Generator 0.15.96 · Biomes 0.6.96 · Mobs 0.62.96 · Weather & Effects 0.1.96
+Core 0.14.97 · World Generator 0.15.97 · Biomes 0.6.97 · Mobs 0.62.97 · Weather & Effects 0.1.97
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>
