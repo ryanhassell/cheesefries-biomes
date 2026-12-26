@@ -14,7 +14,8 @@
       "org.realisticworldgen.fabric.CheesefriesBiomes",
       "org.realisticworldgen.fabric.ForestMushrooms",
       "org.realisticworldgen.fabric.TiankengVines",
-      "org.realisticworldgen.fabric.SeleniteHeatHint"
+      "org.realisticworldgen.fabric.SeleniteHeatHint",
+      "org.realisticworldgen.fabric.AragoniteLedges"
     ],
     "client": [
       "org.realisticworldgen.biomes.client.BubbleLakeVoice",
