@@ -27,9 +27,25 @@ public record BubbleLakeSeep(BlockPos surface, int depth) {
         int slot = (Math.floorMod(time, 160) / 10 * 11) & 15;
         int tx = Math.floorDiv(x + 3, 6) - 2 + (slot & 3);
         int tz = Math.floorDiv(z + 3, 6) - 2 + (slot >> 2);
-        long site = Noise.mix(((long) tx << 32) ^ (tz & 0xffffffffL) ^ 0x51EEB17L);
+        long site = site(tx, tz);
         if (Noise.unit(site ^ sweep) >= .7) return null;
         return new BlockPos(tx * 6 + Math.floorMod(site, 6), y, tz * 6 + Math.floorMod(site >> 32, 6));
+    }
+
+    // The same fixed vent as the summer trail, independent of its intermittent release.
+    private static long site(int tx, int tz) {
+        return Noise.mix(((long) tx << 32) ^ (tz & 0xffffffffL) ^ 0x51EEB17L);
+    }
+
+    static boolean siteAt(BlockPos pos) {
+        int x = pos.getX(), z = pos.getZ();
+        long site = site(Math.floorDiv(x, 6), Math.floorDiv(z, 6));
+        return Math.floorMod(x, 6) == Math.floorMod(site, 6)
+                && Math.floorMod(z, 6) == Math.floorMod(site >> 32, 6);
+    }
+
+    static boolean opened(BubbleLakeIce.Loaded loaded, BlockPos gap) {
+        return siteAt(gap) && sample(loaded, gap, true) != null;
     }
 
     public static int pulse(long time, ParticleStatus status) {
@@ -50,18 +66,29 @@ public record BubbleLakeSeep(BlockPos surface, int depth) {
     }
 
     public static BubbleLakeSeep sample(BubbleLakeIce.Loaded loaded, BlockPos near) {
+        return sample(loaded, near, false);
+    }
+
+    private static BubbleLakeSeep sample(BubbleLakeIce.Loaded loaded, BlockPos near, boolean opened) {
         int x = near.getX(), z = near.getZ();
         var chunk = loaded.get(x >> 4, z >> 4);
         if (chunk == null) return null;
         int y = Heights.top(chunk, Heightmap.Types.WORLD_SURFACE, x, z);
+        // Fabric AFTER follows removal but precedes IceBlock.playerDestroy's refill.
+        // Keep the original waterline for the bank and depth, requiring real water below the gap.
+        if (opened) {
+            if (y != near.getY() - 1 || !chunk.getBlockState(near).isAir()) return null;
+            y++;
+        }
         if (Math.abs(near.getY() - y) > 6 || y <= chunk.getMinY() || y >= chunk.getMaxY()
                 || !chunk.getBiome(x, y, z).is(BubbleLakeIce.LAKE)) return null;
         var top = new BlockPos(x, y, z);
         if (!chunk.getBlockState(top.above()).isAir()) return null;
-        for (int depth = 0; depth <= MAX_DEPTH && y - depth >= chunk.getMinY(); depth++) {
+        int first = opened ? 1 : 0;
+        for (int depth = first; depth <= MAX_DEPTH && y - depth >= chunk.getMinY(); depth++) {
             var block = chunk.getBlockState(top.below(depth));
             if (block.is(Blocks.WATER) && block.getFluidState().isSource()) continue;
-            if (depth == 0 || !organic(block) || !chunk.getBiome(x, y - depth + 1, z).is(BubbleLakeIce.LAKE))
+            if (depth == first || !organic(block) || !chunk.getBiome(x, y - depth + 1, z).is(BubbleLakeIce.LAKE))
                 return null;
             // Sample the bank at water level, independent of which biome owns the dry side.
             for (var side : Direction.Plane.HORIZONTAL) {

@@ -1,16 +1,18 @@
-# Cheesefries’ Biomes 0.6.85
+# Cheesefries’ Biomes 0.6.87
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
 Explore 63 custom biomes on finite planets. Follow rivers into wetlands, look for kelp forests along cold coasts, or descend into crystal caves and underground lakes.
 
+Break the ice over a shallow gas seep on a frozen Bubble Lake to see a few bubbles escape. The burst appears only for the person who breaks the ice. Reduced particles show one pop and Minimal hides the effect.
+
 The included planet presets enable the custom palette automatically. Add Mobs to enable habitat-specific animal spawns. With Biomes alone on the base pair, the custom biomes keep their vanilla spawn entries.
 
 ## Install
 
-Use Core 0.14.85 and World Generator 0.15.85. Choose a Planet preset in the World tab.
+Use Core 0.14.87 and World Generator 0.15.87. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.85.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.87.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -22,7 +24,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.85 · World Generator 0.15.85 · Biomes 0.6.85 · Mobs 0.62.85 · Weather & Effects 0.1.85
+Core 0.14.87 · World Generator 0.15.87 · Biomes 0.6.87 · Mobs 0.62.87 · Weather & Effects 0.1.87
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>

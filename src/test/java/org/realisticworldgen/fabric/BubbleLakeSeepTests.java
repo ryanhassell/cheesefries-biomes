@@ -15,6 +15,7 @@ import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.planet.PlanetModel;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -124,5 +125,116 @@ class BubbleLakeSeepTests {
         for (int i = 3; i < 5; i++) west.setBlockState(p.below(i), Blocks.WATER.defaultBlockState(), 0);
         west.setBlockState(p.below(5), Blocks.MUD.defaultBlockState(), 0);
         assertNull(BubbleLakeSeep.sample(loaded, p));
+    }
+
+    @Test void openingIceOnlyReleasesAtAnActualRecurringSeep() throws IOException {
+        var survey = new BiomeSurvey(BiomePackTests.ROOT);
+        var lake = survey.biomes.get(BubbleLakeIce.LAKE).orElseThrow();
+        var river = survey.biomes.get(Biomes.RIVER).orElseThrow();
+        var palette = PalettedContainerFactory.create(survey.biomes);
+        var heights = LevelHeightAccessor.create(80, 32);
+        var west = new ProtoChunk(new ChunkPos(-1, 0), UpgradeData.EMPTY, heights, palette, null);
+        var east = new ProtoChunk(new ChunkPos(0, 0), UpgradeData.EMPTY, heights, palette, null);
+        west.fillBiomes((x,y,z) -> lake);
+        east.fillBiomes((x,y,z) -> river);
+        for (var c : List.of(west, east)) c.setPersistedStatus(ChunkStatus.FEATURES);
+        BubbleLakeIce.Loaded both = (x,z) -> z != 0 ? null : x == -1 ? west : x == 0 ? east : null;
+        var gap = new BlockPos(-2, 96, 10);
+        var bank = gap.east(4);
+        // Ordinary open-water candidates in this tile include the exact negative-coordinate site.
+        boolean recurring = false;
+        for (int t = 0; t < 1600; t += 10) {
+            var p = BubbleLakeSeep.candidate(0, 96, 8, t);
+            if (gap.equals(p)) recurring = true;
+        }
+        assertTrue(recurring);
+        assertFalse(BubbleLakeSeep.opened((x,z) -> fail("off-site chunk read"), gap.west()));
+        east.setBlockState(bank, Blocks.GRASS_BLOCK.defaultBlockState(), 0);
+        west.setBlockState(gap, Blocks.ICE.defaultBlockState(), 0);
+        west.setBlockState(gap.below(4), Blocks.MUD.defaultBlockState(), 0);
+        for (int i = 1; i < 4; i++) west.setBlockState(gap.below(i), Blocks.WATER.defaultBlockState(), 0);
+        assertFalse(BubbleLakeSeep.opened(both, gap));
+        west.setBlockState(gap, Blocks.AIR.defaultBlockState(), 0);
+        assertTrue(BubbleLakeSeep.opened(both, gap));
+        assertFalse(BubbleLakeSeep.opened((x,z) -> x == -1 ? west : null, gap));
+        assertFalse(BubbleLakeSeep.opened((x,z) -> null, gap));
+        west.fillBiomes((x,y,z) -> river);
+        assertFalse(BubbleLakeSeep.opened(both, gap));
+        west.fillBiomes((x,y,z) -> lake);
+        west.setBlockState(gap.above(2), Blocks.OAK_PLANKS.defaultBlockState(), 0);
+        assertFalse(BubbleLakeSeep.opened(both, gap));
+        west.setBlockState(gap.above(2), Blocks.AIR.defaultBlockState(), 0);
+        for (var state : List.of(Blocks.MUD.defaultBlockState(), Blocks.ICE.defaultBlockState(),
+                Blocks.LAVA.defaultBlockState(), Blocks.SEAGRASS.defaultBlockState(),
+                Blocks.OAK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true),
+                Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 1))) {
+            west.setBlockState(gap.below(), state, 0);
+            assertFalse(BubbleLakeSeep.opened(both, gap));
+        }
+        west.setBlockState(gap.below(), Blocks.WATER.defaultBlockState(), 0);
+        west.setBlockState(gap.below(4), Blocks.SAND.defaultBlockState(), 0);
+        assertFalse(BubbleLakeSeep.opened(both, gap));
+        west.setBlockState(gap.below(5), Blocks.MUD.defaultBlockState(), 0);
+        west.setBlockState(gap.below(4), Blocks.WATER.defaultBlockState(), 0);
+        assertFalse(BubbleLakeSeep.opened(both, gap));
+        west.setBlockState(gap.below(4), Blocks.MUD.defaultBlockState(), 0);
+        assertTrue(BubbleLakeSeep.opened(both, gap));
+        west.setBlockState(gap, Blocks.WATER.defaultBlockState(), 0);
+        assertFalse(BubbleLakeSeep.opened(both, gap));
+        assertEquals(new BubbleLakeSeep(gap, 4), BubbleLakeSeep.sample(both, gap));
+    }
+
+    @Test void onlyMatchingWeatherIceReleasesOnceToTheBreaker() throws IOException {
+        new BiomeSurvey(BiomePackTests.ROOT);
+        var breaks = new BubbleLakeBreak();
+        var gap = new BlockPos(-2, 96, 10);
+        var solid = Blocks.ICE.defaultBlockState();
+        var brittle = Blocks.BRITTLE_ICE.defaultBlockState();
+        for (var stage : WinterIce.Stage.values()) {
+            var old = stage.solid() ? solid : brittle;
+            var marker = new WinterIce(WinterIce.column(gap), gap.getY(), stage, 0);
+            var owned = List.of(marker);
+            for (var status : ParticleStatus.values()) {
+                breaks.remember(4, gap, old, owned);
+                int expected = status == ParticleStatus.ALL ? 3 : status == ParticleStatus.DECREASED ? 1 : 0;
+                assertEquals(expected, breaks.take(4, gap, old, status));
+                assertEquals(0, breaks.take(4, gap, old, status));
+            }
+            for (var wrong : List.of(stage.solid() ? brittle : solid, Blocks.PACKED_ICE.defaultBlockState(),
+                    Blocks.WATER.defaultBlockState())) {
+                breaks.remember(4, gap, wrong, owned);
+                assertEquals(0, breaks.take(4, gap, wrong, ParticleStatus.ALL));
+            }
+            for (var other : List.of(gap.above(), gap.east())) {
+                breaks.remember(4, other, old, owned);
+                assertEquals(0, breaks.take(4, other, old, ParticleStatus.ALL));
+            }
+            breaks.remember(4, gap, old, owned);
+            breaks.remember(4, gap, old, List.of()); // player replacement has no marker
+            assertEquals(0, breaks.take(4, gap, old, ParticleStatus.ALL));
+            breaks.remember(4, gap, old, owned);
+            assertEquals(0, breaks.take(7, gap, old, ParticleStatus.ALL));
+            breaks.remember(4, gap, old, owned);
+            assertEquals(0, breaks.take(4, gap.north(), old, ParticleStatus.ALL));
+            breaks.remember(4, gap, old, owned);
+            assertEquals(0, breaks.take(4, gap, Blocks.BLUE_ICE.defaultBlockState(), ParticleStatus.ALL));
+        }
+    }
+
+    @Test void aFrozenPondAboveOrBesideTheLakeDoesNotCount() {
+        var lake = column(92, 96, 2, Double.NaN);
+        assertTrue(BubbleLakeBreak.atSurface(96, 63, lake, 96));
+        assertFalse(BubbleLakeBreak.atSurface(98, 63, lake, 96));
+        assertFalse(BubbleLakeBreak.atSurface(96, 96, lake, 96));
+        assertFalse(BubbleLakeBreak.atSurface(96, 63, lake, 95));
+        assertFalse(BubbleLakeBreak.atSurface(96, 63, column(96, 96, 2, Double.NaN), 96));
+        assertFalse(BubbleLakeBreak.atSurface(96, 63, column(92, Double.NaN, 2, Double.NaN), 96));
+        assertFalse(BubbleLakeBreak.atSurface(96, 63, column(92, 96, .5, Double.NaN), 96));
+        assertFalse(BubbleLakeBreak.atSurface(96, 63, column(92, 96, 2, 101), 96));
+    }
+
+    private static PlanetModel.Sample column(double bed, double water, double channel, double fall) {
+        return new PlanetModel.Sample(bed, water, 0, 0, 0, 0, 0, 0, 0, 0, null, 0, 0, channel,
+                Double.NaN, fall, 0, 0, 0, 0, 0);
     }
 }
