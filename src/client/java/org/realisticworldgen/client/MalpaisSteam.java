@@ -3,17 +3,28 @@ package org.realisticworldgen.client;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import org.realisticworldgen.fabric.MalpaisCooling;
 import org.realisticworldgen.fabric.MalpaisRain;
 import org.realisticworldgen.fabric.VolcanoContent;
 import org.realisticworldgen.fabric.WorldgenContent;
 
-/** A brief wisp where rain actually lands. Shares the existing steam toggle and Air budget. */
+/** Fresh Malpais rock steams in rain and ticks in dry air. Only the wisps use the steam toggle. */
 public final class MalpaisSteam implements ClientModInitializer, AirEffect {
     private BlockPos strike;
 
     @Override public void onInitializeClient() { Air.install(this); }
     @Override public String name() { return "rain on fresh malpais"; }
     @Override public double cap() { return 1; }
+
+    @Override public void voice(Air.State s) {
+        if (!MalpaisCooling.due(s.time, s.rain, s.snow, s.thunder) || s.freezing || !s.skyOpen
+                || s.underwater || s.underground || s.biome == null || !s.biome.is(MalpaisRain.MALPAIS)
+                || s.player.isSpectator()) return;
+        var site = MalpaisCooling.source(s.level.getChunkSource()::getChunkNow, s.player.blockPosition(),
+                s.time, VolcanoContent.PAHOEHOE_BASALT);
+        if (site != null) Air.speak(s, "ambient.volcanic_depths.ticks",
+                site.getX() + .5, site.getY() + .05, site.getZ() + .5, .21F, .90F);
+    }
 
     @Override public double want(Air.State s) {
         strike = null;
