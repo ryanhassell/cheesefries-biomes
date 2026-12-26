@@ -1,4 +1,4 @@
-# Cheesefries’ Biomes 0.6.97
+# Cheesefries’ Biomes 0.6.98
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -6,7 +6,7 @@ For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.17
 
 ## What’s new
 
-This compatibility update pairs Biomes with Core 0.14.97 and World Generator 0.15.97. It keeps the same biomes and saved terrain settings.
+All four paired planet sizes use tapered sea stacks on new worlds. With Core 0.14.98 and World Generator 0.15.98, existing worlds keep their saved generation choices. In Crystal Caves, follow the straight selenite blades with a torch and look along the wall for a curled ivory Gypsum Flower.
 
 ## Overview
 
@@ -50,9 +50,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.97 and World Generator 0.15.97. Choose a Planet preset in the World tab.
+Use Core 0.14.98 and World Generator 0.15.98. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.97.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.98.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -64,7 +64,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.97 · World Generator 0.15.97 · Biomes 0.6.97 · Mobs 0.62.97 · Weather & Effects 0.1.97
+Core 0.14.98 · World Generator 0.15.98 · Biomes 0.6.98 · Mobs 0.62.98 · Weather & Effects 0.1.98
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>

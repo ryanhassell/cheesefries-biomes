@@ -1030,7 +1030,7 @@ class PlanetPresetTests {
     }
 
     @Test void boundedIceFrontsRoundTripIndependentlyOfCoastAndLake() throws IOException {
-        String[] keys = {"bounded_ice_fronts", "coastal_karst", "alpine_lake_beds"};
+        String[] keys = {"bounded_ice_fronts", "coastal_karst", "alpine_lake_beds", "tapered_sea_stacks"};
         for (String size : List.of("small", "medium", "large", "very_large")) {
             var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json"));
             var overworld = preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
@@ -1038,7 +1038,8 @@ class PlanetPresetTests {
             boolean paired = size.equals("small") || size.equals("medium");
             if (paired) assertEquals(new JsonPrimitive(true), json.get(keys[0]), size);
             else assertFalse(json.has(keys[0]), size);
-            for (int mask = 0; mask < 27; mask++) {
+            assertEquals(new JsonPrimitive(true), json.get(keys[3]), size);
+            for (int mask = 0; mask < 81; mask++) {
                 int digits = mask;
                 for (String key : keys) {
                     int state = digits % 3;
