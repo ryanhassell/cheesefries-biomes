@@ -14,6 +14,7 @@ public final class CheesefriesBiomes implements ModInitializer {
     @Override public void onInitialize() {
         enable("planet_presets");
         new BubbleLakeBreak().register();
+        new SteppeBearing().register();
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
             if (generated && DecorationOrigin.allows(chunk)
                     && level.getChunkSource().getGenerator() instanceof PlanetChunkGenerator generator) {
