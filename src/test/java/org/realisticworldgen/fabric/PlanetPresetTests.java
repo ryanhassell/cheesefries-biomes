@@ -1000,6 +1000,70 @@ class PlanetPresetTests {
         }
     }
 
+    @Test void onlyNewPairedSmallAndMediumEnableCoastalKarst() throws IOException {
+        for (String size : List.of("small", "medium", "large", "very_large")) {
+            var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json"));
+            var overworld = preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
+            var json = overworld.getAsJsonObject("generator");
+            String key = "coastal_karst";
+            boolean fresh = size.equals("small") || size.equals("medium");
+            if (fresh) assertEquals(new JsonPrimitive(true), json.get(key), size);
+            else assertFalse(json.has(key), size);
+            for (Boolean coast : new Boolean[]{null, false, true}) {
+                for (Boolean lake : new Boolean[]{null, false, true}) {
+                    if (coast == null) json.remove(key);
+                    else json.addProperty(key, coast);
+                    if (lake == null) json.remove("alpine_lake_beds");
+                    else json.addProperty("alpine_lake_beds", lake);
+                    var original = survey.decode(preset);
+                    var saved = survey.encode(original);
+                    assertEquals(Boolean.TRUE.equals(coast) ? new JsonPrimitive(true) : null, saved.get(key), size);
+                    assertEquals(Boolean.TRUE.equals(lake) ? new JsonPrimitive(true) : null, saved.get("alpine_lake_beds"), size);
+                    var changed = original.withConfig(PlanetConfig.Size.SMALL.config()).withConfig(original.config);
+                    assertEquals(saved, survey.encode(changed), size);
+                    var replay = preset.deepCopy();
+                    replay.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld").add("generator", saved);
+                    assertEquals(saved, survey.encode(survey.decode(replay)), size);
+                }
+            }
+        }
+    }
+
+    @Test void boundedIceFrontsRoundTripIndependentlyOfCoastAndLake() throws IOException {
+        String[] keys = {"bounded_ice_fronts", "coastal_karst", "alpine_lake_beds"};
+        for (String size : List.of("small", "medium", "large", "very_large")) {
+            var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json"));
+            var overworld = preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
+            var json = overworld.getAsJsonObject("generator");
+            boolean paired = size.equals("small") || size.equals("medium");
+            if (paired) assertEquals(new JsonPrimitive(true), json.get(keys[0]), size);
+            else assertFalse(json.has(keys[0]), size);
+            for (int mask = 0; mask < 27; mask++) {
+                int digits = mask;
+                for (String key : keys) {
+                    int state = digits % 3;
+                    if (state == 0) json.remove(key);
+                    else json.addProperty(key, state == 2);
+                    digits /= 3;
+                }
+                var original = survey.decode(preset);
+                var saved = survey.encode(original);
+                var replacement = size.equals("small") ? PlanetConfig.Size.MEDIUM : PlanetConfig.Size.SMALL;
+                var changed = original.withConfig(replacement.config());
+                var edited = survey.encode(changed);
+                for (String key : keys) {
+                    var expected = new JsonPrimitive(true).equals(json.get(key)) ? new JsonPrimitive(true) : null;
+                    assertEquals(expected, saved.get(key), key + " " + size + " " + mask);
+                    assertEquals(expected, edited.get(key), key + " " + size + " " + mask);
+                }
+                assertEquals(saved, survey.encode(changed.withConfig(original.config)));
+                var replay = preset.deepCopy();
+                replay.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld").add("generator", saved);
+                assertEquals(saved, survey.encode(survey.decode(replay)));
+            }
+        }
+    }
+
     @Test void overridesOnlyAddNamedSlotsAndEnableSurfaceClaims() throws IOException {
         for (String size : List.of("small", "medium", "large", "very_large")) {
             String file = PRESETS + size + ".json";
@@ -1038,6 +1102,10 @@ class PlanetPresetTests {
                     .getAsJsonObject("generator");
             assertEquals(new com.google.gson.JsonPrimitive(true), generator.remove("gale_steppe_rims"), size);
             assertEquals(new com.google.gson.JsonPrimitive(true), generator.get("old_growth_snags"), size);
+            if (size.equals("small") || size.equals("medium"))
+                assertEquals(new JsonPrimitive(true), generator.remove("coastal_karst"), size);
+            if (size.equals("small") || size.equals("medium"))
+                assertEquals(new JsonPrimitive(true), generator.remove("bounded_ice_fronts"), size);
             // The unprefixed resource belongs to the World Generator dependency.
             try (var stream = PlanetChunkGenerator.class.getResourceAsStream("/" + file)) {
                 assertNotNull(stream, file);

@@ -1,4 +1,4 @@
-# Cheesefries’ Biomes 0.6.91
+# Cheesefries’ Biomes 0.6.92
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -22,11 +22,17 @@ To watch a swiftlet nest up close, hold a spyglass in your main hand and use it 
 
 Look along the upper dry ledges of Chandelier Gardens in newly generated chunks. Small clusters of cream aragonite can grow against the rock. Harvest a spray with shears or Silk Touch and place it on a sturdy floor. A bare hand or an ordinary pick breaks it without a drop.
 
+## Anthodites
+
+Look up under low stone arches in newly generated carbonate caves. Fine anthodite clusters hang from the ceiling. Collect one with shears or Silk Touch and attach it to a sturdy ceiling. A bare hand or an ordinary pick breaks it without a drop.
+
+New Small and Medium planets can also form Drowned Tower Karst and more varied ice fronts. Existing worlds keep their original terrain choices.
+
 ## Install
 
-Use Core 0.14.91 and World Generator 0.15.91. Choose a Planet preset in the World tab.
+Use Core 0.14.92 and World Generator 0.15.92. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.91.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.92.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -38,7 +44,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.91 · World Generator 0.15.91 · Biomes 0.6.91 · Mobs 0.62.91 · Weather & Effects 0.1.91
+Core 0.14.92 · World Generator 0.15.92 · Biomes 0.6.92 · Mobs 0.62.92 · Weather & Effects 0.1.92
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>

@@ -22,6 +22,8 @@
         "gale_steppe_rims": true,
         "old_growth_snags": true,
         "alpine_lake_beds": true,
+        "coastal_karst": true,
+        "bounded_ice_fronts": true,
         "planet": {
           "side": 16384,
           "sea_level": 63,

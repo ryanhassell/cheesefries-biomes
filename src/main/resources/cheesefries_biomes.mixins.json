@@ -4,6 +4,6 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": ["DeltaBankMixin", "SteppeShelterMixin", "BlockFieldRamMixin", "BoulderLichenMixin", "MalpaisTuftMixin",
     "BeaverFellingMixin", "ProteaPollinationMixin", "HeatherBonemealMixin", "ShelfBearMixin", "LegacyBiomePaletteMixin",
-    "DecorationOriginMixin"],
+    "DecorationOriginMixin", "AnthoditeRoofsMixin"],
   "injectors": {"defaultRequire": 1}
 }
