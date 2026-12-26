@@ -1,4 +1,4 @@
-# Cheesefries’ Biomes 0.6.94
+# Cheesefries’ Biomes 0.6.95
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -38,11 +38,13 @@ New Planet presets keep shallow channels inside the Inland Delta habitat. With M
 
 This compatibility release uses the matching Core and World Generator. It keeps the existing biome definitions, blocks and saved terrain. With Mobs installed, look for cave olms in sheltered pools under a Cascade Gorge and for bats and oilbirds in the dark chambers of the Subterranean Delta.
 
+You can feed bees the heather you shear in a Heather Moor. Use it to breed adult bees or help a young bee grow. The same item works in a Biomes installation without the rest of the Planet pack.
+
 ## Install
 
-Use Core 0.14.94 and World Generator 0.15.94. Choose a Planet preset in the World tab.
+Use Core 0.14.95 and World Generator 0.15.95. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.94.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.95.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -54,7 +56,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.94 · World Generator 0.15.94 · Biomes 0.6.94 · Mobs 0.62.94 · Weather & Effects 0.1.94
+Core 0.14.95 · World Generator 0.15.95 · Biomes 0.6.95 · Mobs 0.62.95 · Weather & Effects 0.1.95
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>

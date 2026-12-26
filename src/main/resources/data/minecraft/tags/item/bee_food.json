@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "realistic_worldgen:protea"
+    "realistic_worldgen:protea",
+    "realistic_worldgen:heather"
   ]
 }

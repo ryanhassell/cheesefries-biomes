@@ -1,10 +1,22 @@
 package org.realisticworldgen.fabric;
 
 import com.mojang.serialization.JsonOps;
+import java.util.List;
+import java.util.Optional;
 import net.minecraft.SharedConstants;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagFile;
+import net.minecraft.tags.TagLoader;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -42,6 +54,25 @@ class HeatherBloomTests {
         }
         assertFalse(HeatherBloom.nectar(Blocks.FERN.defaultBlockState()));
         assertNull(HeatherBloom.next(Blocks.FERN.defaultBlockState(), BonemealSource.INTERACTION));
+    }
+
+    @Test void shearedHeatherFeedsBeesWithoutMakingGreenShrubsAttractive() throws Exception {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var heather = Identifier.parse("realistic_worldgen:heather");
+        var info = new PackLocationInfo("biomes", Component.literal("Biomes"), PackSource.BUILT_IN, Optional.empty());
+        var vanilla = ServerPacksSource.createVanillaPackSource().fullResources();
+        try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA,
+                List.of(vanilla, new PathPackResources(info, BiomePackTests.ROOT)))) {
+            var items = new TagLoader<Identifier>((id, required) -> Optional.of(id), "tags/item");
+            var food = items.build(items.load(resources)).get(ItemTags.BEE_FOOD.location());
+            assertTrue(food.contains(heather));
+            assertTrue(food.contains(Identifier.parse("minecraft:dandelion")));
+            assertTrue(food.contains(Identifier.parse("realistic_worldgen:protea")));
+            assertFalse(food.contains(Identifier.parse("realistic_worldgen:wind_combed_grass")));
+            var blocks = new TagLoader<Identifier>((id, required) -> Optional.of(id), "tags/block");
+            assertFalse(blocks.build(blocks.load(resources)).get(BlockTags.BEE_ATTRACTIVE.location()).contains(heather));
+        }
     }
 
     // Exercise the paired block's exact state property without registering anything in the vanilla test registry.
