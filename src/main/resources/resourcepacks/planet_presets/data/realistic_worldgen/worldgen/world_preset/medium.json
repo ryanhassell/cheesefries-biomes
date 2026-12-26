@@ -99,6 +99,7 @@
           "malpais_claims": true,
           "malpais": "realistic_worldgen:malpais",
           "moor_delta_claims": true,
+          "delta_shallows": true,
           "inland_delta": "realistic_worldgen:inland_delta",
           "heather_moor": "realistic_worldgen:heather_moor",
           "bubble_lake_claims": true,

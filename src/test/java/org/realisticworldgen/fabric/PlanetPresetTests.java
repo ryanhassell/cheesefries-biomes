@@ -1094,6 +1094,7 @@ class PlanetPresetTests {
             assertEquals(source.possibleBiomes(), oldSource.possibleBiomes(), size);
             // New worlds opt into the independent surface rules.
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("moor_delta_claims"), size);
+            assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("delta_shallows"), size);
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("malpais_claims"), size);
             assertEquals(new com.google.gson.JsonPrimitive(true), slots.remove("bubble_lake_claims"), size);
             // Only paired presets supply the Gale Steppe biome. Both kinds of new

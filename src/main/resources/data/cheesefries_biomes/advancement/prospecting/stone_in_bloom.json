@@ -1,0 +1,31 @@
+{
+  "parent": "realistic_worldgen:prospecting/root",
+  "display": {
+    "icon": {
+      "id": "realistic_worldgen:aragonite_bush"
+    },
+    "title": {
+      "translate": "advancements.cheesefries_biomes.stone_in_bloom.title"
+    },
+    "description": {
+      "translate": "advancements.cheesefries_biomes.stone_in_bloom.description"
+    },
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "specimen": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "realistic_worldgen:aragonite_bush",
+              "realistic_worldgen:anthodite_tuft"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

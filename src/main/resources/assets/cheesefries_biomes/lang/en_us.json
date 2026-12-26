@@ -1,3 +1,5 @@
 {
-  "message.cheesefries_biomes.selenite_heat": "Heat in the %s makes you hungry faster."
+  "message.cheesefries_biomes.selenite_heat": "Heat in the %s makes you hungry faster.",
+  "advancements.cheesefries_biomes.stone_in_bloom.title": "Stone in Bloom",
+  "advancements.cheesefries_biomes.stone_in_bloom.description": "Look for Aragonite Bushes on cave ledges and Anthodite Tufts on ceilings. Collect either with shears or Silk Touch."
 }
