@@ -1,4 +1,4 @@
-# Cheesefries’ Biomes 0.6.98
+# Cheesefries’ Biomes 0.6.99
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -6,7 +6,7 @@ For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.17
 
 ## What’s new
 
-All four paired planet sizes use tapered sea stacks on new worlds. With Core 0.14.98 and World Generator 0.15.98, existing worlds keep their saved generation choices. In Crystal Caves, follow the straight selenite blades with a torch and look along the wall for a curled ivory Gypsum Flower.
+New Small, Medium and Large planets can have raised beaches along uplifting coasts. Very Large planets and existing saves keep their previous shoreline rules. When you use `/planet locate glacial_flour_lakes`, the locator now looks for a dry bank with room to walk away.
 
 ## Overview
 
@@ -50,9 +50,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.98 and World Generator 0.15.98. Choose a Planet preset in the World tab.
+Use Core 0.14.99 and World Generator 0.15.99. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.98.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.99.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -64,7 +64,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.98 · World Generator 0.15.98 · Biomes 0.6.98 · Mobs 0.62.98 · Weather & Effects 0.1.98
+Core 0.14.99 · World Generator 0.15.99 · Biomes 0.6.99 · Mobs 0.62.99 · Weather & Effects 0.1.99
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>
