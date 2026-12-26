@@ -23,6 +23,8 @@ public final class DeltaChannel {
             Identifier.parse("realistic_worldgen:flowering_lily_pad"));
     private static final ResourceKey<Block> RUSH = ResourceKey.create(Registries.BLOCK,
             Identifier.parse("realistic_worldgen:bulrush"));
+    private static final ResourceKey<Block> GYPSUM = ResourceKey.create(Registries.BLOCK,
+            Identifier.parse("realistic_worldgen:gypsum"));
     private static final TagKey<Block> GRAVELS = TagKey.create(Registries.BLOCK,
             Identifier.parse("realistic_worldgen:gravels"));
     private static final Direction[] RAYS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
@@ -85,16 +87,20 @@ public final class DeltaChannel {
                 if (!biome.is(DELTA) && (!biome.is(BiomeTags.IS_RIVER) || biome.is(BubbleLakeIce.LAKE))) continue;
                 var bank = water.relative(out.getOpposite());
                 var land = loaded.get(bank.getX() >> 4, bank.getZ() >> 4);
-                var foot = land == null ? null : exposedFoot(land, bank);
+                if (land == null) continue;
+                var soil = land.getBlockState(bank);
+                var foot = exposedFoot(land, bank, soil);
                 if (foot == null) continue;
                 var pos = water.above();
                 if (answerTo != null) {
                     double separation = answerTo.distSqr(pos);
                     if (separation < 9 || separation > 144) continue;
                 }
-                if (tall || (cue != Cue.WATER && !grass && !reed && !lily)) {
+                // A bare gypsum lip marks a habitat only while the channel has rooted grass.
+                boolean needsBed = tall || soil.is(GYPSUM);
+                if (needsBed || (cue != Cue.WATER && !grass && !reed && !lily)) {
                     grass = grassBed(channel, water, state);
-                    if (tall && !grass) continue;
+                    if (needsBed && !grass) continue;
                 }
                 if (cue == Cue.WATER || lily || grass || reed || foot.is(Blocks.SUGAR_CANE) || foot.is(RUSH))
                     return new Call(pos, cue);
@@ -121,7 +127,7 @@ public final class DeltaChannel {
                 continue;
             }
             var bed = channel.getBlockState(pos.below());
-            return bankMaterial(bed) || bed.is(Blocks.CLAY);
+            return bankMaterial(bed) || bed.is(Blocks.CLAY) || bed.is(GYPSUM);
         }
         return false;
     }
@@ -154,10 +160,11 @@ public final class DeltaChannel {
                 || state.is(Blocks.SAND) || gravel(state);
     }
 
-    private static BlockState exposedFoot(ChunkAccess land, BlockPos bank) {
+    private static BlockState exposedFoot(ChunkAccess land, BlockPos bank, BlockState soil) {
         int x = bank.getX(), y = bank.getY(), z = bank.getZ();
         if (!land.getBiome(x, y, z).is(DELTA) || !land.getBiome(x, y + 1, z).is(DELTA)) return null;
-        var soil = land.getBlockState(bank);
+        if (soil.is(GYPSUM))
+            return Heights.top(land, Heightmap.Types.WORLD_SURFACE, x, z) == y ? land.getBlockState(bank.above()) : null;
         if (!bankMaterial(soil)) return null;
         // RiverMargins includes the one-block rim. Move only the plant check up,
         // leaving the sound at the water and rejecting taller walls and decks.

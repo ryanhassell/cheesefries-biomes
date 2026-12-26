@@ -1,6 +1,14 @@
-# Cheesefries’ Biomes 0.6.95
+# Cheesefries’ Biomes 0.6.96
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
+
+[Install](#install) · [Build from source](#build-from-source) · [Full modpack](https://github.com/ryanhassell/cheesefries-planet/releases/latest)
+
+## What’s new
+
+In the Inland Delta, listen near seagrass growing beside a gypsum bank. You can hear a kingfisher by day or frogs at night. The bare stone alone stays quiet.
+
+## Overview
 
 Explore 62 custom biomes on finite planets. Older saves keep the Dry Valleys biome definition. Follow rivers into wetlands, look for kelp forests along cold coasts, or descend into crystal caves and underground lakes.
 
@@ -42,9 +50,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.95 and World Generator 0.15.95. Choose a Planet preset in the World tab.
+Use Core 0.14.96 and World Generator 0.15.96. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.95.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.96.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -56,7 +64,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.95 · World Generator 0.15.95 · Biomes 0.6.95 · Mobs 0.62.95 · Weather & Effects 0.1.95
+Core 0.14.96 · World Generator 0.15.96 · Biomes 0.6.96 · Mobs 0.62.96 · Weather & Effects 0.1.96
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>

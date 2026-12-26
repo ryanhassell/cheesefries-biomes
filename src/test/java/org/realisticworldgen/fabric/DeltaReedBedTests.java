@@ -24,7 +24,7 @@ import static org.realisticworldgen.fabric.DeltaChannel.Cue.*;
 class DeltaReedBedTests {
     // The headless registry has no Fabric blocks. Keep real heightmaps and biome lookups,
     // supplying just the paired block keys, shape properties and fluid at marked positions.
-    private static BlockState plant(String id, Property<?>[] keys, Comparable<?>[] values, boolean wet) {
+    private static BlockState paired(String id, Property<?>[] keys, Comparable<?>[] values, boolean wet) {
         return new BlockState(Blocks.SHORT_GRASS, keys, values) {
             @Override public boolean is(ResourceKey<Block> key) {
                 return key.identifier().toString().equals("realistic_worldgen:" + id);
@@ -74,7 +74,7 @@ class DeltaReedBedTests {
         var day = new DeltaChannel.Call(sound, BIRD);
         var reply = new DeltaChannel.Call(sound, FROG);
         for (boolean pink : new boolean[]{true, false}) for (boolean open : new boolean[]{true, false}) {
-            east.put(sound, plant("flowering_lily_pad", new Property<?>[]{FloweringLilyPadBlock.OPEN,
+            east.put(sound, paired("flowering_lily_pad", new Property<?>[]{FloweringLilyPadBlock.OPEN,
                     FloweringLilyPadBlock.PINK}, new Comparable<?>[]{open, pink}, false));
             assertEquals(day, DeltaChannel.listen(both, feet, t, 6000, 0, null));
             assertEquals(reply, DeltaChannel.listen(both, feet, t, 18000, 1, sound.west(4)));
@@ -90,7 +90,7 @@ class DeltaReedBedTests {
             var foot = depth == 0 ? bank.above() : water.above(1 - depth);
             chunk.put(foot.below(), Blocks.MUD.defaultBlockState());
             for (int i = 0; i < height; i++) {
-                chunk.put(foot.above(i), plant("bulrush", new Property<?>[]{BulrushBlock.PART,
+                chunk.put(foot.above(i), paired("bulrush", new Property<?>[]{BulrushBlock.PART,
                         BulrushBlock.WATERLOGGED}, new Comparable<?>[]{BulrushBlock.part(i, height), i < depth}, i < depth));
             }
             assertEquals(day, DeltaChannel.listen(both, feet, t, 6000, 0, null));
@@ -105,5 +105,24 @@ class DeltaReedBedTests {
             for (int i = 1; i < height; i++) chunk.put(foot.above(i), Blocks.AIR.defaultBlockState());
             east.put(water, Blocks.WATER.defaultBlockState());
         }
+
+        // Medium 847, 1713 91 -6369. A gypsum shore faces short seagrass on
+        // gypsum in the next river chunk. Removing the blade leaves only water.
+        var gypsum = paired("gypsum", new Property<?>[0], new Comparable<?>[0], false);
+        west.put(bank, gypsum);
+        east.put(water.below(), gypsum);
+        assertNull(DeltaChannel.listen(both, feet, t, 6000, 0, null));
+        east.put(water, Blocks.SEAGRASS.defaultBlockState());
+        assertEquals(day, DeltaChannel.listen(both, feet, t, 6000, 0, null));
+        assertEquals(reply, DeltaChannel.listen(both, feet, t, 18000, 1, null));
+        assertNull(DeltaChannel.listen((x, z) -> x == -1 ? west : null, feet, t, 6000, 0, null));
+        west.put(bank.above(), Blocks.OAK_PLANKS.defaultBlockState());
+        assertNull(DeltaChannel.listen(both, feet, t, 6000, 0, null));
+        west.put(bank.above(), Blocks.AIR.defaultBlockState());
+        east.put(water.below(), Blocks.OAK_PLANKS.defaultBlockState());
+        assertNull(DeltaChannel.listen(both, feet, t, 6000, 0, null));
+        east.put(water.below(), gypsum);
+        east.put(water, Blocks.WATER.defaultBlockState());
+        assertNull(DeltaChannel.listen(both, feet, t, 18000, 1, null));
     }
 }
