@@ -23,6 +23,7 @@
         "old_growth_snags": true,
         "alpine_lake_beds": true,
         "tapered_sea_stacks": true,
+        "rare_host_beds": true,
         "raised_shores": true,
         "coastal_karst": true,
         "bounded_ice_fronts": true,

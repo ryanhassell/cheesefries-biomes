@@ -1,4 +1,4 @@
-# Cheesefries’ Biomes 0.6.105
+# Cheesefries’ Biomes 0.6.106
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -6,7 +6,7 @@ For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.17
 
 ## What’s new
 
-This release matches Core 0.14.105 and World Generator 0.15.105. Look for prospectors in newly generated villages. The workshop design follows the village style, including spruce lodges in taiga and sandstone arcades in deserts. Existing terrain and village buildings stay in place.
+The optional Planet presets match the new World Generator. Fresh planets can place a scarce opal, jade or platinum deposit when a suitable rock formation was missed on the first pass. Existing planets keep their recorded terrain settings.
 
 ## Overview
 
@@ -50,9 +50,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.105 and World Generator 0.15.105. Choose a Planet preset in the World tab.
+Use Core 0.14.106 and World Generator 0.15.106. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.105.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.106.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -64,7 +64,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.105 · World Generator 0.15.105 · Biomes 0.6.105 · Mobs 0.62.105 · Weather & Effects 0.1.105
+Core 0.14.106 · World Generator 0.15.106 · Biomes 0.6.106 · Mobs 0.62.106 · Weather & Effects 0.1.106
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>
