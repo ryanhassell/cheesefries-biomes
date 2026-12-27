@@ -115,4 +115,74 @@ class AnthoditeRoofsTests {
         assertEquals(new ChunkPos(154, -74), middle);
         assertEquals(new ChunkPos(153, -74), AnthoditeRoofs.rim(room, middle));
     }
+
+    @Test void frostworkNeedsOneFlatConnectedShelfAndNeverMakesAFullCross() {
+        var p = new BlockPos(-4638, 115, -211);
+        assertTrue(AnthoditeRoofs.cluster(List.of(p, p.east(), p.north().above(), p.south(2))).isEmpty());
+        assertTrue(AnthoditeRoofs.cluster(List.of(p, p.east().north(), p.west().south())).isEmpty());
+        var corner = List.of(p.east(), p.north(), p);
+        assertEquals(List.of(p, p.east(), p.north()), AnthoditeRoofs.cluster(corner));
+        var wide = List.of(p, p.south(), p.west(), p.east(), p.north(), p.north(2));
+        assertEquals(wide.subList(0, 4), AnthoditeRoofs.cluster(wide));
+    }
+
+    @Test void dryBareCarbonateOnlyWithinTheOwningChunkAndClearOfMines() {
+        var c = roof();
+        var p = new BlockPos(-4638, 115, -211);
+        var clear = List.<BoundingBox>of();
+        for (var block : List.of(Blocks.STONE, Blocks.MOSS_BLOCK, Blocks.CLAY, Blocks.OAK_PLANKS, Blocks.WATER)) {
+            c.setBlockState(p.below(), block.defaultBlockState(), 0);
+            assertFalse(AnthoditeRoofs.shelf(c, p, clear));
+        }
+        c.setBlockState(p.below(), Blocks.CALCITE.defaultBlockState(), 0);
+        assertTrue(AnthoditeRoofs.shelf(c, p, clear));
+        assertFalse(AnthoditeRoofs.shelf(c, p.west(16), clear));
+        assertFalse(AnthoditeRoofs.shelf(c, p, null));
+        assertFalse(AnthoditeRoofs.shelf(c, p, List.of(new BoundingBox(-4636, 6, -211, -4628, 27, -209))));
+        for (var pos : List.of(p, p.above())) {
+            for (var block : List.of(Blocks.WATER, Blocks.POINTED_DRIPSTONE, Blocks.CHEST, Blocks.GLOW_LICHEN)) {
+                c.setBlockState(pos, block.defaultBlockState(), 0);
+                assertFalse(AnthoditeRoofs.shelf(c, p, clear));
+                assertTrue(c.getBlockState(pos).is(block));
+            }
+            c.setBlockState(pos, Blocks.AIR.defaultBlockState(), 0);
+        }
+    }
+
+    private static CaveEnvironment.Seg passage(CaveSolver.Type type, CaveSolver.Water water,
+                                               double radius, double cover, double drip) {
+        return new CaveEnvironment.Seg(914, type, water, 4, .72, drip, 1, 0, .2,
+                .183, cover, 52, radius, drip, 0, 0, 0, 0, 0, 0, 0);
+    }
+
+    @Test void dryCoveredHallMayHostWithoutTheRoomOnlyShowFloor() {
+        var gallery = CaveSolver.Type.EPIPHREATIC;
+        var air = CaveSolver.Water.AIR;
+        assertTrue(AnthoditeRoofs.dry(passage(gallery, air, 5.24, 48.94, .7305)));
+        assertTrue(AnthoditeRoofs.dry(passage(gallery, air, 5, 8, .75)));
+        assertFalse(AnthoditeRoofs.dry(passage(gallery, air, 4.99, 48, .4)));
+        assertFalse(AnthoditeRoofs.dry(passage(gallery, air, 7, 7.99, .4)));
+        assertFalse(AnthoditeRoofs.dry(passage(gallery, air, 7, 45, .751)));
+        for (var water : List.of(CaveSolver.Water.FLOODED, CaveSolver.Water.LAKE))
+            assertFalse(AnthoditeRoofs.dry(passage(gallery, water, 7, 45, .2)));
+        for (var type : List.of(CaveSolver.Type.PHREATIC, CaveSolver.Type.SHAFT,
+                CaveSolver.Type.VADOSE, CaveSolver.Type.SUMP, CaveSolver.Type.ROOM))
+            assertFalse(AnthoditeRoofs.dry(passage(type, air, 7, 45, .2)));
+    }
+
+    @Test void aGalleryNeedsARealPatchButAnExistingRoomCanKeepItsSingleTuft() {
+        var type = CaveSolver.Type.EPIPHREATIC;
+        assertFalse(AnthoditeRoofs.patch(type, 1, false));
+        assertFalse(AnthoditeRoofs.patch(type, 2, false));
+        assertTrue(AnthoditeRoofs.patch(type, 1, true));
+        assertTrue(AnthoditeRoofs.patch(type, 3, false));
+        assertTrue(AnthoditeRoofs.patch(CaveSolver.Type.ROOM, 1, false));
+    }
+
+    @Test void aWideJunctionCannotAdmitATaperedBranchInEitherDirection() {
+        assertTrue(AnthoditeRoofs.hall(7.75, 3.52, 7.79, 3.54));
+        assertTrue(AnthoditeRoofs.hall(5, 5, 5, 5));
+        assertFalse(AnthoditeRoofs.hall(5, 4.99, 9, 8));
+        assertFalse(AnthoditeRoofs.hall(9, 8, 5, 4.99));
+    }
 }

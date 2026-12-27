@@ -1,4 +1,4 @@
-# Cheesefries’ Biomes 0.6.100
+# Cheesefries’ Biomes 0.6.104
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -6,7 +6,7 @@ For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.17
 
 ## What’s new
 
-Take a pickaxe and a light into a newly explored Crystal Cave. Look for a rim of white calcite in the limestone and mine the banded travertine at its center. A small crystal pocket can lie just behind it.
+Pair this version with World Generator 0.15.104 to find 20 new minerals in suitable rock layers. Explore fresh chunks on an existing planet to find the new deposits.
 
 ## Overview
 
@@ -50,9 +50,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.100 and World Generator 0.15.100. Choose a Planet preset in the World tab.
+Use Core 0.14.104 and World Generator 0.15.104. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.100.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.104.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -64,7 +64,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.100 · World Generator 0.15.100 · Biomes 0.6.100 · Mobs 0.62.100 · Weather & Effects 0.1.100
+Core 0.14.104 · World Generator 0.15.104 · Biomes 0.6.104 · Mobs 0.62.104 · Weather & Effects 0.1.104
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>

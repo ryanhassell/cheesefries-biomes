@@ -33,13 +33,23 @@ public final class AnthoditeRoofs {
         if (env == null || !cell.equals(region.getCenter())
                 || !env.carve().solver().touches(cell.getMinBlockX(), cell.getMinBlockZ())) return;
         var solver = env.carve().solver();
-        for (int id : solver.segmentsNear(cell.getMinBlockX() + 8, cell.getMinBlockZ() + 8, 24)) {
-            if (solver.type(id) != CaveSolver.Type.ROOM || solver.water(id) != CaveSolver.Water.AIR) continue;
+        var nearby = solver.segmentsNear(cell.getMinBlockX() + 8, cell.getMinBlockZ() + 8, 24);
+        // Preserve the existing room even when two networks reach this chunk.
+        if (!place(env, chunk, region, nearby, CaveSolver.Type.ROOM))
+            place(env, chunk, region, nearby, CaveSolver.Type.EPIPHREATIC);
+    }
+
+    private static boolean place(CaveEnvironment env, ChunkAccess chunk, WorldGenRegion region,
+                                 int[] nearby, CaveSolver.Type type) {
+        var solver = env.carve().solver();
+        var cell = chunk.getPos();
+        for (int id : nearby) {
+            if (!candidate(solver, id, type)) continue;
             var room = solver.segment(id);
             var middle = center(room);
             var edge = rim(room, middle);
             if ((!cell.equals(middle) && !cell.equals(edge)) || !dry(env.seg(id))) continue;
-            if (id != choose(env, solver.systems().get(room.system()))) continue;
+            if (!inland(env.carve(), room) || id != choose(env, solver.systems().get(room.system()))) continue;
             // Both chunks elect the same one from pure solver spans. No neighbour block reads.
             var sites = arches(env, room, middle);
             if (sites.size() < 2) {
@@ -47,9 +57,10 @@ public final class AnthoditeRoofs {
                 if (other.size() > sites.size()) sites = other;
             }
             if (sites.isEmpty() || ChunkPos.pack(sites.getFirst().tip()) != cell.pack()) continue;
-            decorate(model, chunk, sites, mines(chunk, region), WorldgenContent.ANTHODITE_TUFT);
-            return;
+            decorate(env, id, chunk, sites, mines(chunk, region));
+            return true;
         }
+        return false;
     }
 
     // A room cut at the near seam can have its entire low arch in the adjacent chunk.
@@ -66,18 +77,43 @@ public final class AnthoditeRoofs {
                 (int)Math.floor((room.z0() + room.z1()) * .5) >> 4);
     }
 
-    // CR-4. Cap drip at three quarters of full supply (two networks on Small 847).
+    // CR-4. Keep the fixed drip cap. A dry room can still lack a land entrance.
     static boolean dry(CaveEnvironment.Seg e) {
-        return e.type() == CaveSolver.Type.ROOM && e.water() == CaveSolver.Water.AIR
-                && e.carbonate() >= .55 && e.cold() < .6 && e.show() >= .5 && e.drip() <= .75;
+        if (!(e.water() == CaveSolver.Water.AIR && e.carbonate() >= .55 && e.cold() < .6 && e.drip() <= .75)) return false;
+        // CR-5. A passage has no ROOM show floor. Require a hall-sized dry tube under intact cover.
+        return switch (e.type()) {
+            case ROOM -> e.show() >= .5;
+            case EPIPHREATIC -> e.radius() >= HALL_RADIUS && e.cover() >= 8;
+            default -> false;
+        };
+    }
+
+    private static final double HALL_RADIUS = 5;
+
+    // Both ends must keep the hall cross-section. A single wide junction can
+    // otherwise qualify every narrow branch that tapers away from it.
+    static boolean hall(double w0, double h0, double w1, double h1) {
+        return w0 * h0 >= HALL_RADIUS * HALL_RADIUS && w1 * h1 >= HALL_RADIUS * HALL_RADIUS;
+    }
+
+    private static boolean candidate(CaveSolver solver, int i, CaveSolver.Type type) {
+        if (solver.type(i) != type || solver.water(i) != CaveSolver.Water.AIR) return false;
+        if (type == CaveSolver.Type.ROOM) return true;
+        int a = solver.vertexA(i), b = solver.vertexB(i);
+        return hall(solver.halfWidth(a), solver.halfHeight(a), solver.halfWidth(b), solver.halfHeight(b));
     }
 
     static int choose(CaveEnvironment env, CaveSolver.Network system) {
+        int room = choose(env, system, CaveSolver.Type.ROOM);
+        return room >= 0 ? room : choose(env, system, CaveSolver.Type.EPIPHREATIC);
+    }
+
+    private static int choose(CaveEnvironment env, CaveSolver.Network system, CaveSolver.Type type) {
         var solver = env.carve().solver();
         int best = -1;
         double score = -1;
         for (int i = system.from; i < system.to; i++) {
-            if (solver.type(i) != CaveSolver.Type.ROOM || solver.water(i) != CaveSolver.Water.AIR) continue;
+            if (!candidate(solver, i, type)) continue;
             var e = env.seg(i);
             if (!dry(e)) continue;
             double rank = .5 * e.carbonate() + .3 * (1 - e.drip())
@@ -155,24 +191,85 @@ public final class AnthoditeRoofs {
         int floor = p.getY() - arch.rise() - 1;
         if (mines == null || ChunkPos.pack(p) != chunk.getPos().pack() || floor < chunk.getMinY()
                 || p.getY() >= chunk.getMaxY() || arch.rise() < 3 || arch.rise() > 5) return false;
+        if (!awayFromMines(p, floor, mines)) return false;
+        for (int dy = 0; dy <= arch.rise(); dy++)
+            if (!chunk.getBlockState(p.below(dy)).isAir()) return false;
+        var base = p.atY(floor);
+        var ground = chunk.getBlockState(base);
+        if (!ground.getFluidState().isEmpty() || !ground.isFaceSturdy(chunk, base, Direction.UP)) return false;
+        return carbonate(chunk, p.above(), Direction.DOWN);
+    }
+
+    private static boolean carbonate(ChunkAccess chunk, BlockPos pos, Direction face) {
+        var state = chunk.getBlockState(pos);
+        var rock = state.getBlock().builtInRegistryHolder();
+        return (state.is(Blocks.CALCITE) || rock.is(KARST) || rock.is(LIMESTONE) || rock.is(TRAVERTINE))
+                && state.getFluidState().isEmpty() && state.isFaceSturdy(chunk, pos, face);
+    }
+
+    private static boolean awayFromMines(BlockPos p, int floor, List<BoundingBox> mines) {
         // The entire mine must be over a section below the floor. Keep off the horizontal
         // footprint of every piece as well, with a two-block buffer for supports.
         for (var b : mines) {
             if (b.maxY() + 16 >= floor || (p.getX() >= b.minX() - 2 && p.getX() <= b.maxX() + 2
                     && p.getZ() >= b.minZ() - 2 && p.getZ() <= b.maxZ() + 2)) return false;
         }
-        for (int dy = 0; dy <= arch.rise(); dy++)
-            if (!chunk.getBlockState(p.below(dy)).isAir()) return false;
-        var base = p.atY(floor);
-        var ground = chunk.getBlockState(base);
-        if (!ground.getFluidState().isEmpty() || !ground.isFaceSturdy(chunk, base, Direction.UP)) return false;
-        var roof = chunk.getBlockState(p.above());
-        var rock = roof.getBlock().builtInRegistryHolder();
-        return (roof.is(Blocks.CALCITE) || rock.is(KARST) || rock.is(LIMESTONE) || rock.is(TRAVERTINE))
-                && roof.getFluidState().isEmpty() && roof.isFaceSturdy(chunk, p.above(), Direction.DOWN);
+        return true;
     }
 
-    static void decorate(PlanetModel model, ChunkAccess chunk, List<Arch> sites, List<BoundingBox> mines, Block tuft) {
+    static boolean shelf(ChunkAccess chunk, BlockPos p, List<BoundingBox> mines) {
+        return mines != null && ChunkPos.pack(p) == chunk.getPos().pack()
+                && p.getY() > chunk.getMinY() && p.getY() < chunk.getMaxY()
+                && chunk.getBlockState(p).isAir() && chunk.getBlockState(p.above()).isAir()
+                && carbonate(chunk, p.below(), Direction.UP) && awayFromMines(p, p.getY() - 1, mines);
+    }
+
+    // Leave the tuft's standing place and its four neighbours free. One connected
+    // fringe of frostwork on a dry shelf in the same room, at most 36 columns.
+    private static List<BlockPos> fringe(CaveEnvironment env, int id, ChunkAccess chunk, Arch anchor,
+                                         List<BoundingBox> mines) {
+        var foot = anchor.tip().below(anchor.rise());
+        var cell = chunk.getPos();
+        var carve = env.carve();
+        var v = carve.volume(cell.getMinBlockX(), cell.getMinBlockZ());
+        var context = env.context(cell.getMinBlockX(), cell.getMinBlockZ());
+        var cells = new ArrayList<BlockPos>();
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+            int distance = Math.abs(dx) + Math.abs(dz);
+            if (distance < 2 || distance > 4) continue;
+            int x = foot.getX() + dx, z = foot.getZ() + dz;
+            if ((x >> 4) != cell.x() || (z >> 4) != cell.z()) continue;
+            for (int y = foot.getY() - 1; y <= foot.getY() + 1; y++) {
+                if (v.code(x, y, z) != SolverCarve.AIR || v.code(x, y + 1, z) != SolverCarve.AIR
+                        || (v.code(x, y - 1, z) != SolverCarve.KEEP && v.code(x, y - 1, z) != SolverCarve.ROCK) || v.entrance(x, y, z)
+                        || v.breakdownScar(x, y, z) || !carve.segmentHollowAt(id, x, y, z)
+                        || context.owner(x, y, z) != id) continue;
+                var p = new BlockPos(x, y, z);
+                if (shelf(chunk, p, mines)) cells.add(p);
+            }
+        }
+        cells.sort(java.util.Comparator.comparingDouble(p -> env.hash(p.getX(), p.getY(), p.getZ(), 0xF4057L)));
+        return cluster(cells);
+    }
+
+    static List<BlockPos> cluster(List<BlockPos> ranked) {
+        for (var center : ranked) {
+            var group = new ArrayList<BlockPos>(4);
+            group.add(center);
+            for (var p : ranked) {
+                if (p.getY() == center.getY() && center.distManhattan(p) == 1) group.add(p);
+                if (group.size() == 4) break;
+            }
+            if (group.size() >= 3) return group;
+        }
+        return List.of();
+    }
+
+    static boolean patch(CaveSolver.Type type, int tufts, boolean floorCluster) {
+        return type == CaveSolver.Type.ROOM || tufts >= 3 || floorCluster;
+    }
+
+    static void decorate(CaveEnvironment env, int id, ChunkAccess chunk, List<Arch> sites, List<BoundingBox> mines) {
         if (mines == null) return;
         var eligible = new ArrayList<Arch>();
         Arch anchor = null;
@@ -188,12 +285,22 @@ public final class AnthoditeRoofs {
             if (Math.abs(p.getX() - anchor.tip().getX()) + Math.abs(p.getZ() - anchor.tip().getZ()) <= 1
                     && Math.abs(p.getY() - anchor.tip().getY()) <= 1) spray.add(a);
         }
-        for (var system : CaveRegistry.of(model).systems()) {
+        var bushes = fringe(env, id, chunk, anchor, mines);
+        boolean reserved = false;
+        for (var system : CaveRegistry.of(env.carve().model()).systems()) {
             if (system.type() == CaveRegistry.Type.SOLVER || !system.measurable()
                     || !system.touches(chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ())) continue;
             for (var a : spray) for (int dy = -a.rise() - 1; dy <= 1; dy++)
                 if (system.owns(a.tip().getX(), a.tip().getY() + dy, a.tip().getZ())) return;
+            for (var p : bushes) for (int dy = -1; dy <= 1; dy++)
+                if (system.owns(p.getX(), p.getY() + dy, p.getZ())) reserved = true;
         }
-        for (var a : spray) chunk.setBlockState(a.tip(), tuft.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
+        // A gallery must support a connected cluster on at least one surface.
+        if (!patch(env.seg(id).type(), spray.size(), !reserved && !bushes.isEmpty())) return;
+        var tuft = WorldgenContent.ANTHODITE_TUFT.defaultBlockState();
+        for (var a : spray) chunk.setBlockState(a.tip(), tuft, Block.UPDATE_SKIP_ON_PLACE);
+        if (reserved || bushes.isEmpty()) return;
+        var bush = WorldgenContent.ARAGONITE_BUSH.defaultBlockState();
+        for (var p : bushes) chunk.setBlockState(p, bush, Block.UPDATE_SKIP_ON_PLACE);
     }
 }
