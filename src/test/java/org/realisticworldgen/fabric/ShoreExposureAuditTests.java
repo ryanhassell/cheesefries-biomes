@@ -3,6 +3,8 @@ package org.realisticworldgen.fabric;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.planet.IceShelves;
+import org.realisticworldgen.planet.PlanetConfig;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -19,6 +21,29 @@ class ShoreExposureAuditTests {
                     .getAsJsonObject("generator").getAsJsonObject("biome_source")
                     .addProperty("gale_steppe", "realistic_worldgen:gale_steppe");
             assertEquals(reference, disabled);
+        }
+    }
+
+    @Test void shoreModelKeepsGeneratorSwitchesEvenWhenTheDimensionsMatch() throws IOException {
+        var presets = BiomePackTests.ROOT.resolve("resourcepacks/planet_presets").resolve(BiomePackTests.PRESETS);
+        var tiny = new PlanetConfig(4096, 32, 8, .70, 1, .45, 63, PlanetConfig.Topology.BOUNDED, true);
+        for (String name : List.of("small", "large", "very_large", "legacy")) {
+            var data = BiomePackTests.read(presets.resolve((name.equals("legacy") ? "small" : name) + ".json"));
+            var generator = data.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld")
+                    .getAsJsonObject("generator");
+            if (name.equals("legacy")) {
+                generator.remove("coastal_karst");
+                generator.remove("alpine_lake_beds");
+                generator.remove("bounded_ice_fronts");
+                generator.remove("tapered_sea_stacks");
+                generator.addProperty("raised_shores", false);
+            }
+            var model = ShoreExposureAudit.terrain(12, tiny, generator);
+            assertEquals(!name.equals("legacy"), model.alpineLakeBeds(), name);
+            assertEquals(name.equals("small"), model.coastalKarst(), name);
+            assertEquals(!name.equals("legacy"), model.taperedSeaStacks(), name);
+            assertEquals(name.equals("small") || name.equals("large"), model.raisedShores(), name);
+            assertThrows(IllegalStateException.class, () -> IceShelves.configureFront(model, !name.equals("small")), name);
         }
     }
 

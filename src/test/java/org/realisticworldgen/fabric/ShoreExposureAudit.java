@@ -15,6 +15,8 @@ import net.minecraft.world.level.biome.Biomes;
 import org.realisticworldgen.planet.Coasts;
 import org.realisticworldgen.planet.Fumaroles;
 import org.realisticworldgen.planet.GaleSteppe;
+import org.realisticworldgen.planet.IceShelves;
+import org.realisticworldgen.planet.PlanetConfig;
 import org.realisticworldgen.planet.PlanetModel;
 import org.realisticworldgen.planet.Shores;
 
@@ -45,10 +47,24 @@ final class ShoreExposureAudit {
             var json = BiomePackTests.read(fs.getPath("/resourcepacks/planet_presets/" + BiomePackTests.PRESETS + preset + ".json"));
             var generator = survey.decode(json);
             var control = survey.decode(withoutSteppe(json));
-            var model = new PlanetModel(seed, generator.config);
+            var model = terrain(seed, generator.config, survey.encode(generator));
             System.out.printf("MB-158 preset=%s seed=%d side=%d requested=%d%n", preset, seed, model.config.side(), windows);
             new ShoreExposureAudit(model, lookup(model, generator, true), lookup(model, control, false)).measure(windows);
         }
+    }
+
+    // PlanetConfig alone omits the generator's saved terrain switches. Use the decoded
+    // generator for both arms, including legacy false when a switch was absent.
+    static PlanetModel terrain(long seed, PlanetConfig config, JsonObject generator) {
+        var model = new PlanetModel(seed, config, ignored -> {},
+                enabled(generator, "alpine_lake_beds"), enabled(generator, "coastal_karst"),
+                enabled(generator, "tapered_sea_stacks"), enabled(generator, "raised_shores"));
+        IceShelves.configureFront(model, enabled(generator, "bounded_ice_fronts"));
+        return model;
+    }
+
+    private static boolean enabled(JsonObject generator, String field) {
+        return generator.has(field) && generator.get(field).getAsBoolean();
     }
 
     private final PlanetModel model;

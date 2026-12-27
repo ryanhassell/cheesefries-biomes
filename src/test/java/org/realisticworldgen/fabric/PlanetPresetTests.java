@@ -1106,6 +1106,8 @@ class PlanetPresetTests {
                     .getAsJsonObject("generator");
             assertEquals(new com.google.gson.JsonPrimitive(true), generator.remove("gale_steppe_rims"), size);
             assertEquals(new com.google.gson.JsonPrimitive(true), generator.get("old_growth_snags"), size);
+            assertEquals(new com.google.gson.JsonPrimitive(true), generator.get("bauxite_crusts"), size);
+            assertEquals(new com.google.gson.JsonPrimitive(true), generator.get("cave_onyx"), size);
             if (size.equals("small") || size.equals("medium"))
                 assertEquals(new JsonPrimitive(true), generator.remove("coastal_karst"), size);
             if (size.equals("small") || size.equals("medium"))

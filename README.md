@@ -1,10 +1,14 @@
-# Cheesefries’ Biomes 0.6.106
+# Cheesefries’ Biomes 0.6.107
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
 [Install](#install) · [Build from source](#build-from-source) · [Full modpack](https://github.com/ryanhassell/cheesefries-planet/releases/latest)
 
 ## What’s new
+
+The Small, Medium, Large and Very Large planet presets include both bauxite and cave onyx. Saved planets keep their existing settings. The shore check now compares real terrain on either side of the beach.
+
+## Earlier changes in r122
 
 The optional Planet presets match the new World Generator. Fresh planets can place a scarce opal, jade or platinum deposit when a suitable rock formation was missed on the first pass. Existing planets keep their recorded terrain settings.
 
@@ -50,9 +54,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.106 and World Generator 0.15.106. Choose a Planet preset in the World tab.
+Use Core 0.14.107 and World Generator 0.15.107. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.106.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.107.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -64,7 +68,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.106 · World Generator 0.15.106 · Biomes 0.6.106 · Mobs 0.62.106 · Weather & Effects 0.1.106
+Core 0.14.107 · World Generator 0.15.107 · Biomes 0.6.107 · Mobs 0.62.107 · Weather & Effects 0.1.107
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>
