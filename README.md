@@ -1,10 +1,14 @@
-# Cheesefries’ Biomes 0.6.137
+# Cheesefries’ Biomes 0.6.138
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
 [Install](#install) · [Build from source](#build-from-source) · [Full modpack](https://github.com/ryanhassell/cheesefries-planet/releases/latest)
 
 ## What’s new
+
+The biome list and existing generation settings stay the same. This build pairs Biomes with the updated World Generator.
+
+## Earlier changes in r153
 
 The biome list stays the same. Existing worlds keep their biome settings.
 
@@ -174,9 +178,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.137 and World Generator 0.15.137. Choose a Planet preset in the World tab.
+Use Core 0.14.138 and World Generator 0.15.138. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.137.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.138.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -188,7 +192,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.137 · World Generator 0.15.137 · Biomes 0.6.137 · Mobs 0.62.137 · Weather & Effects 0.1.137
+Core 0.14.138 · World Generator 0.15.138 · Biomes 0.6.138 · Mobs 0.62.138 · Weather & Effects 0.1.138
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>
