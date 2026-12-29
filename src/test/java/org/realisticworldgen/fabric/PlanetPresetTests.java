@@ -930,6 +930,28 @@ class PlanetPresetTests {
         }
     }
 
+    @Test void steepBankRiverVotesAreSavedOnlyWhenEnabled() throws IOException {
+        String key = "steep_bank_rivers";
+        for (String size : List.of("small", "medium", "large", "very_large")) {
+            var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json"));
+            var overworld = preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
+            var source = overworld.getAsJsonObject("generator").getAsJsonObject("biome_source");
+            assertEquals(new JsonPrimitive(true), source.get(key), size);
+            for (Boolean mode : new Boolean[]{null, false, true}) {
+                if (mode == null) source.remove(key);
+                else source.addProperty(key, mode);
+                var loaded = survey.decode(preset);
+                var saved = survey.encode(loaded);
+                assertEquals(Boolean.TRUE.equals(mode) ? new JsonPrimitive(true) : null,
+                        saved.getAsJsonObject("biome_source").get(key), size);
+                assertEquals(saved, survey.encode(loaded.withConfig(loaded.config)));
+                var replay = preset.deepCopy();
+                replay.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld").add("generator", saved);
+                assertEquals(saved, survey.encode(survey.decode(replay)));
+            }
+        }
+    }
+
     @Test void aDryCornerDoesNotPutForestOverALakeOrOpenSea() throws IOException {
         var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + "small.json"));
         var source = (PlanetBiomeSource) survey.decode(preset).getBiomeSource();
