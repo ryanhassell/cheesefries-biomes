@@ -2,6 +2,7 @@ package org.realisticworldgen.fabric;
 
 import java.io.IOException;
 import java.util.List;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.biome.Biomes;
 import org.junit.jupiter.api.Test;
 import org.realisticworldgen.planet.IceShelves;
@@ -70,6 +71,31 @@ class ShoreExposureAuditTests {
         assertTrue(ShoreExposureAudit.treeBearing(registry.getOrThrow(Biomes.BIRCH_FOREST)));
         assertFalse(ShoreExposureAudit.treeBearing(registry.getOrThrow(Biomes.STONY_SHORE)));
         assertFalse(ShoreExposureAudit.treeBearing(registry.getOrThrow(Biomes.MEADOW)));
+    }
+
+    @Test void dryBeachCanResolveWoodlandAtTreePlacementHeight() throws IOException {
+        // Seed 847, Very Large, backshore window 4. Only the two observed quarts are needed.
+        var registry = new BiomeSurvey(BiomePackTests.ROOT).biomes;
+        var beach = registry.getOrThrow(Biomes.BEACH);
+        var taiga = registry.getOrThrow(Biomes.SNOWY_TAIGA);
+        var floor = new BlockPos(-338596, 64, 314884);
+        var lookup = BiomeSurvey.Lookup.create(847L, -64, 384, (x, y, z) -> {
+            if (x == -84650 && y == 15 && z == 78720) return beach;
+            if (x == -84650 && y == 16 && z == 78721) return taiga;
+            throw new AssertionError("Unexpected quart");
+        });
+        double dry = Double.NEGATIVE_INFINITY;
+        assertSame(beach, lookup.manager().getBiome(floor));
+        assertSame(taiga, lookup.manager().getBiome(new BlockPos(-338596, 64, 314887)));
+        assertFalse(ShoreExposureAudit.treeBearing(beach));
+        assertTrue(ShoreExposureAudit.treesOverSediment(lookup, floor, beach, 63, 64, dry));
+        assertFalse(ShoreExposureAudit.treesOverSediment(lookup, floor, taiga, 63, 64, dry));
+        assertFalse(ShoreExposureAudit.treesOverSediment(lookup, floor, beach, 63, 64, 65));
+        assertFalse(ShoreExposureAudit.treesOverSediment(lookup, floor, beach, 63, 68, dry));
+        for (var key : List.of(Biomes.BEACH, Biomes.MANGROVE_SWAMP)) {
+            var uniform = BiomeSurvey.Lookup.create(847L, -64, 384, (x, y, z) -> registry.getOrThrow(key));
+            assertFalse(ShoreExposureAudit.treesOverSediment(uniform, floor, beach, 63, 64, dry));
+        }
     }
 
     @Test void historicalLimitsAreInclusiveAndShortRunsCannotPass() {

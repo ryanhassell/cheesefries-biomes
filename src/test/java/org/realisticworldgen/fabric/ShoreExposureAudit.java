@@ -82,9 +82,12 @@ final class ShoreExposureAudit {
 
     private static final class Band {
         int dry, beach, trees, bare, controlBare, changed, steppe;
+        int treesOverSediment, controlTreesOverSediment;
         void report(String label) {
             System.out.printf("%s dry=%d shoreBiome=%d treeBearing=%d bareTreeBiome=%d controlBare=%d changed=%d steppe=%d%n",
                     label, dry, beach, trees, bare, controlBare, changed, steppe);
+            System.out.printf("%s treesOverSediment=%d controlTreesOverSediment=%d%n",
+                    label, treesOverSediment, controlTreesOverSediment);
         }
     }
 
@@ -189,6 +192,8 @@ final class ShoreExposureAudit {
             if (treeBearing(biome)) band.trees++;
             if (bare(s, pos, biome)) band.bare++;
             if (bare(s, pos, other)) band.controlBare++;
+            if (treesOverSediment(enabled, pos, biome, sea, s.height(), s.water())) band.treesOverSediment++;
+            if (treesOverSediment(disabled, pos, other, sea, s.height(), s.water())) band.controlTreesOverSediment++;
             if (!biome.unwrapKey().equals(other.unwrapKey())) {
                 if (band.changed++ == 0) System.out.printf("firstChange=%s distance=%d from=%s to=%s%n",
                         pos, d, disabled.block(pos), enabled.block(pos));
@@ -201,6 +206,15 @@ final class ShoreExposureAudit {
     // the shared wood-source set used to place branches on floodplains.
     static boolean treeBearing(Holder<Biome> biome) {
         return GroundCover.treeBearing(biome) || biome.is(Biomes.DAPPLED_FOREST);
+    }
+
+    // Heightmap tree placements filter the biome one block above the modeled dry floor.
+    // Keep this seam diagnostic separate from the historical ground-level soil limits.
+    static boolean treesOverSediment(BiomeSurvey.Lookup lookup, BlockPos floor, Holder<Biome> ground,
+                                      int sea, double height, double water) {
+        if (height <= sea || Double.isFinite(water) || !GroundCover.sedimented(sea, height, water, ground)) return false;
+        var above = lookup.manager().getBiome(floor.above());
+        return treeBearing(above) && !above.is(Biomes.MANGROVE_SWAMP);
     }
 
     private boolean bare(PlanetModel.Sample s, BlockPos p, Holder<Biome> biome) {
