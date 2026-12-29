@@ -2,6 +2,7 @@ package org.realisticworldgen.fabric;
 
 import java.io.IOException;
 import java.util.List;
+import net.minecraft.world.level.biome.Biomes;
 import org.junit.jupiter.api.Test;
 import org.realisticworldgen.planet.IceShelves;
 import org.realisticworldgen.planet.PlanetConfig;
@@ -58,6 +59,17 @@ class ShoreExposureAuditTests {
         assertEquals(4, ShoreExposureAudit.distance(wet, 12, 35));
         wet[35][12] = true;
         assertEquals(0, ShoreExposureAudit.distance(wet, 12, 35));
+    }
+
+    @Test void dappledForestCountsAsRootedWoodlandOnTheCoast() throws IOException {
+        var registry = new BiomeSurvey(BiomePackTests.ROOT).biomes;
+        var wood = registry.getOrThrow(Biomes.DAPPLED_FOREST);
+        assertTrue(wood.value().getGenerationSettings().features().stream().flatMap(step -> step.stream())
+                .anyMatch(feature -> feature.unwrapKey().orElseThrow().identifier().toString().equals("minecraft:trees_dappled_forest")));
+        assertTrue(ShoreExposureAudit.treeBearing(wood));
+        assertTrue(ShoreExposureAudit.treeBearing(registry.getOrThrow(Biomes.BIRCH_FOREST)));
+        assertFalse(ShoreExposureAudit.treeBearing(registry.getOrThrow(Biomes.STONY_SHORE)));
+        assertFalse(ShoreExposureAudit.treeBearing(registry.getOrThrow(Biomes.MEADOW)));
     }
 
     @Test void historicalLimitsAreInclusiveAndShortRunsCannotPass() {

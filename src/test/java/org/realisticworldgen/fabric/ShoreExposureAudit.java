@@ -186,7 +186,7 @@ final class ShoreExposureAudit {
             var band = d <= 4 ? shore : back;
             band.dry++;
             if (GroundCover.shore(biome)) band.beach++;
-            if (GroundCover.treeBearing(biome)) band.trees++;
+            if (treeBearing(biome)) band.trees++;
             if (bare(s, pos, biome)) band.bare++;
             if (bare(s, pos, other)) band.controlBare++;
             if (!biome.unwrapKey().equals(other.unwrapKey())) {
@@ -197,8 +197,14 @@ final class ShoreExposureAudit {
         }
     }
 
+    // 26.4.1 also places sapling-checked poplars here. Keep the census independent of
+    // the shared wood-source set used to place branches on floodplains.
+    static boolean treeBearing(Holder<Biome> biome) {
+        return GroundCover.treeBearing(biome) || biome.is(Biomes.DAPPLED_FOREST);
+    }
+
     private boolean bare(PlanetModel.Sample s, BlockPos p, Holder<Biome> biome) {
-        if (!GroundCover.treeBearing(biome) || biome.is(Biomes.MANGROVE_SWAMP)) return false;
+        if (!treeBearing(biome) || biome.is(Biomes.MANGROVE_SWAMP)) return false;
         var slope = Fumaroles.dryGround(sea, s.height(), s.water()) ? model.surfaceSlope(p.getX(), p.getZ()) : 0;
         return GroundCover.soilBlocks(false, slope, s.temperature(), s.moisture(), s.uplift(), model.seed, p.getX(), p.getZ()) == 0;
     }
