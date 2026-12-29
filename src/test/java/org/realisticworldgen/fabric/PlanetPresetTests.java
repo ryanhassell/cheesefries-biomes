@@ -1029,6 +1029,32 @@ class PlanetPresetTests {
         }
     }
 
+    @Test void sodaInletBedsRequireExplicitOptInOnSaveAndResize() throws IOException {
+        String key = "soda_inlet_beds";
+        for (String size : List.of("small", "medium", "large", "very_large")) {
+            var preset = read(ROOT.resolve("resourcepacks/planet_presets").resolve(PRESETS + size + ".json"));
+            var overworld = preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
+            var json = overworld.getAsJsonObject("generator");
+            boolean fresh = size.equals("small") || size.equals("medium");
+            assertEquals(fresh ? new JsonPrimitive(true) : null, json.get(key), size);
+            var shore = json.get("raised_shores");
+            for (int mode = 0; mode < 3; mode++) {
+                if (mode == 0) json.remove(key);
+                else json.addProperty(key, mode == 2);
+                var loaded = survey.decode(preset);
+                var resize = fresh ? PlanetConfig.Size.LARGE : PlanetConfig.Size.SMALL;
+                for (var generator : List.of(loaded, loaded.withConfig(resize.config()))) {
+                    var saved = survey.encode(generator);
+                    assertEquals(mode == 2 ? new JsonPrimitive(true) : null, saved.get(key), size);
+                    assertEquals(shore, saved.get("raised_shores"), size);
+                    var replay = preset.deepCopy();
+                    replay.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld").add("generator", saved);
+                    assertEquals(saved, survey.encode(survey.decode(replay)), size);
+                }
+            }
+        }
+    }
+
     @Test void boundedIceFrontsRoundTripIndependentlyOfCoastAndLake() throws IOException {
         String[] keys = {"bounded_ice_fronts", "coastal_karst", "alpine_lake_beds", "tapered_sea_stacks", "raised_shores"};
         for (String size : List.of("small", "medium", "large", "very_large")) {

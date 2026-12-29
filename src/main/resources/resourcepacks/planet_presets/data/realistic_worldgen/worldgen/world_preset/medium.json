@@ -28,6 +28,7 @@
         "cave_onyx": true,
         "micro_geodes": true,
         "raised_shores": true,
+        "soda_inlet_beds": true,
         "coastal_karst": true,
         "bounded_ice_fronts": true,
         "planet": {
