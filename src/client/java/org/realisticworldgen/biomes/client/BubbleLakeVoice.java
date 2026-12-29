@@ -40,8 +40,8 @@ public final class BubbleLakeVoice implements ClientModInitializer, AirEffect {
         }
         if (pos == null || state.distanceSqr(pos.getX()+.5, pos.getY(), pos.getZ()+.5) > 16*16
                 || !Air.inSight(state, pos.getX()+.5, pos.getY(), pos.getZ()+.5)) return 0;
-        // Revalidate each pulse so newly formed ice and unloaded columns end the trail.
-        var current = BubbleLakeSeep.sample(state.level.getChunkSource()::getChunkNow, pos);
+        // A changed lid, depth or unloaded column ends the current packet.
+        var current = BubbleLakeSeep.trail(state.level.getChunkSource()::getChunkNow, pos);
         if (pulse != 0 && !seep.equals(current)) seep = null;
         else seep = current;
         return seep == null ? 0 : 1;
@@ -50,9 +50,10 @@ public final class BubbleLakeVoice implements ClientModInitializer, AirEffect {
     @Override public void emit(Air.State state, double share) {
         if (seep == null || Air.count(state, share) == 0) return;
         var pos = seep.surface();
-        double offset = .08 * (Noise.unit(pos.asLong() ^ state.time) - .5);
+        int pulse = (int) (state.time - started) / 2;
+        double offset = seep.offset(started, pulse);
         Air.draw(state, ParticleTypes.BUBBLE, pos.getX() + .5 + offset,
-                seep.height((int) (state.time - started) / 2), pos.getZ() + .5 - offset, 0, .24, 0);
+                seep.height(pulse), pos.getZ() + .5 - offset, 0, .24, 0);
     }
 
     @Override public void voice(Air.State state) {

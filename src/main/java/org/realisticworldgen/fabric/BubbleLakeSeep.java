@@ -13,7 +13,13 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.realisticworldgen.planet.Noise;
 
 /** SB-C2. One rising packet of gas over an organic bed close to an exposed lake bank. */
-public record BubbleLakeSeep(BlockPos surface, int depth) {
+public record BubbleLakeSeep(BlockPos surface, int depth, boolean underIce) {
+    public BubbleLakeSeep(BlockPos surface, int depth) {
+        this(surface, depth, false);
+    }
+
+    private enum Check { OPEN_WATER, TRAIL, BROKEN }
+
     private static final ResourceKey<Block> PEAT = ResourceKey.create(Registries.BLOCK, Identifier.parse("realistic_worldgen:peat"));
     private static final ResourceKey<Block> MOSS = ResourceKey.create(Registries.BLOCK, Identifier.parse("realistic_worldgen:sphagnum_moss"));
     private static final ResourceKey<Block> RED_MOSS = ResourceKey.create(Registries.BLOCK, Identifier.parse("realistic_worldgen:red_sphagnum"));
@@ -45,7 +51,7 @@ public record BubbleLakeSeep(BlockPos surface, int depth) {
     }
 
     static boolean opened(BubbleLakeIce.Loaded loaded, BlockPos gap) {
-        return siteAt(gap) && sample(loaded, gap, true) != null;
+        return siteAt(gap) && sample(loaded, gap, Check.BROKEN) != null;
     }
 
     public static int pulse(long time, ParticleStatus status) {
@@ -55,8 +61,19 @@ public record BubbleLakeSeep(BlockPos surface, int depth) {
         return tick / 2;
     }
 
+    public double offset(long started, int pulse) {
+        long key = surface.asLong();
+        double jitter = Noise.unit(key ^ (started + 2L * pulse));
+        if (!underIce) return .08 * (jitter - .5);
+        // Stagger consecutive rings within the same narrow vent when seen through the lid.
+        double side = Noise.unit(key ^ started) < .5 ? -1 : 1;
+        return ((pulse & 1) == 0 ? side : -side) * (.025 + .015 * jitter);
+    }
+
     public double height(int pulse) {
-        return surface.getY() + 1.12 - depth + (depth - .44) * pulse / 3;
+        // A vanilla bubble must remain in water. Keep the same bed and stop below the lid.
+        int waterDepth = underIce ? depth - 1 : depth;
+        return surface.getY() + 1.12 - depth + (waterDepth - .44) * pulse / 3;
     }
 
     private static boolean organic(BlockState state) {
@@ -66,10 +83,15 @@ public record BubbleLakeSeep(BlockPos surface, int depth) {
     }
 
     public static BubbleLakeSeep sample(BubbleLakeIce.Loaded loaded, BlockPos near) {
-        return sample(loaded, near, false);
+        return sample(loaded, near, Check.OPEN_WATER);
     }
 
-    private static BubbleLakeSeep sample(BubbleLakeIce.Loaded loaded, BlockPos near, boolean opened) {
+    public static BubbleLakeSeep trail(BubbleLakeIce.Loaded loaded, BlockPos near) {
+        return sample(loaded, near, Check.TRAIL);
+    }
+
+    private static BubbleLakeSeep sample(BubbleLakeIce.Loaded loaded, BlockPos near, Check check) {
+        boolean opened = check == Check.BROKEN;
         int x = near.getX(), z = near.getZ();
         var chunk = loaded.get(x >> 4, z >> 4);
         if (chunk == null) return null;
@@ -84,9 +106,12 @@ public record BubbleLakeSeep(BlockPos surface, int depth) {
                 || !chunk.getBiome(x, y, z).is(BubbleLakeIce.LAKE)) return null;
         var top = new BlockPos(x, y, z);
         if (!chunk.getBlockState(top.above()).isAir()) return null;
-        int first = opened ? 1 : 0;
+        var lid = chunk.getBlockState(top);
+        boolean underIce = check == Check.TRAIL && lid.is(Blocks.ICE);
+        if (underIce && !siteAt(top)) return null;
+        int first = opened || underIce ? 1 : 0;
         for (int depth = first; depth <= MAX_DEPTH && y - depth >= chunk.getMinY(); depth++) {
-            var block = chunk.getBlockState(top.below(depth));
+            var block = depth == 0 ? lid : chunk.getBlockState(top.below(depth));
             if (block.is(Blocks.WATER) && block.getFluidState().isSource()) continue;
             if (depth == first || !organic(block) || !chunk.getBiome(x, y - depth + 1, z).is(BubbleLakeIce.LAKE))
                 return null;
@@ -104,7 +129,7 @@ public record BubbleLakeSeep(BlockPos surface, int depth) {
                 // Air just above the soil can be a cavity under a roof or ice shelf.
                 if ((soil.is(Blocks.GRASS_BLOCK) || soil.is(Blocks.DIRT) || soil.is(Blocks.PODZOL) || organic(soil))
                         && Heights.top(shore, Heightmap.Types.WORLD_SURFACE, bank.getX(), bank.getZ()) == bank.getY())
-                    return new BubbleLakeSeep(top, depth);
+                    return new BubbleLakeSeep(top, depth, underIce);
             }
             return null;
         }

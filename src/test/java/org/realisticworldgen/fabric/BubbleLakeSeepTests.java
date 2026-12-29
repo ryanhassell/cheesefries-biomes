@@ -15,11 +15,84 @@ import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.planet.Noise;
 import org.realisticworldgen.planet.PlanetModel;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class BubbleLakeSeepTests {
+    @Test void small104TrailRisesThroughSourceWaterAndStopsBelowTheIntactLid() throws IOException {
+        var survey = new BiomeSurvey(BiomePackTests.ROOT);
+        var lake = survey.biomes.get(BubbleLakeIce.LAKE).orElseThrow();
+        var river = survey.biomes.get(Biomes.RIVER).orElseThrow();
+        var vent = new BlockPos(5248, 79, 4297);
+        var chunk = new ProtoChunk(new ChunkPos(328, 268), UpgradeData.EMPTY, LevelHeightAccessor.create(64, 32),
+                PalettedContainerFactory.create(survey.biomes), null);
+        chunk.setPersistedStatus(ChunkStatus.FEATURES);
+        chunk.fillBiomes((x,y,z) -> lake);
+        BubbleLakeIce.Loaded loaded = (x,z) -> x == 328 && z == 268 ? chunk : null;
+        for (var pos : List.of(vent, vent.east())) {
+            chunk.setBlockState(pos.south(4), Blocks.GRASS_BLOCK.defaultBlockState(), 0);
+            chunk.setBlockState(pos.below(3), Blocks.MUDDY_MANGROVE_ROOTS.defaultBlockState(), 0);
+            for (int i = 1; i <= 2; i++) chunk.setBlockState(pos.below(i), Blocks.WATER.defaultBlockState(), 0);
+            chunk.setBlockState(pos, Blocks.ICE.defaultBlockState(), 0);
+        }
+        assertTrue(BubbleLakeSeep.siteAt(vent));
+        assertFalse(BubbleLakeSeep.siteAt(vent.east()));
+        assertNull(BubbleLakeSeep.trail(loaded, vent.east()));
+        assertNull(BubbleLakeSeep.trail((x,z) -> null, vent));
+        assertNull(BubbleLakeSeep.sample(loaded, vent));
+        assertFalse(BubbleLakeSeep.opened(loaded, vent));
+        var packet = BubbleLakeSeep.trail(loaded, vent.above());
+        assertNotNull(packet);
+        assertEquals(vent, packet.surface());
+        assertEquals(3, packet.depth());
+        for (int pulse = 0; pulse < 4; pulse++) {
+            double y = packet.height(pulse);
+            assertTrue(y > 77 && y < 79);
+            assertTrue(chunk.getBlockState(BlockPos.containing(5248.5, y, 4297.5)).is(Blocks.WATER));
+        }
+        assertEquals(78.68, packet.height(3), 1e-8);
+        chunk.fillBiomes((x,y,z) -> river);
+        assertNull(BubbleLakeSeep.trail(loaded, vent));
+        chunk.fillBiomes((x,y,z) -> lake);
+        for (var invalid : List.of(Blocks.ICE.defaultBlockState(), Blocks.MUD.defaultBlockState(),
+                Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 1))) {
+            chunk.setBlockState(vent.below(), invalid, 0);
+            assertNull(BubbleLakeSeep.trail(loaded, vent));
+        }
+        chunk.setBlockState(vent.below(), Blocks.WATER.defaultBlockState(), 0);
+        for (var cap : List.of(Blocks.BRITTLE_ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE, Blocks.GLASS)) {
+            chunk.setBlockState(vent, cap.defaultBlockState(), 0);
+            assertNull(BubbleLakeSeep.trail(loaded, vent));
+        }
+        chunk.setBlockState(vent, Blocks.AIR.defaultBlockState(), 0);
+        assertTrue(BubbleLakeSeep.opened(loaded, vent));
+        assertNotEquals(packet, BubbleLakeSeep.trail(loaded, vent));
+        chunk.setBlockState(vent, Blocks.WATER.defaultBlockState(), 0);
+        var open = BubbleLakeSeep.trail(loaded, vent);
+        assertEquals(new BubbleLakeSeep(vent, 3), open);
+        assertNotEquals(packet, open);
+        assertEquals(79.68, open.height(3), 1e-8);
+    }
+
+    @Test void onlyIceStaggersSuccessiveBubblesWithinTheOriginalVent() {
+        var vent = new BlockPos(5248, 79, 4297);
+        var ice = new BubbleLakeSeep(vent, 3, true);
+        var open = new BubbleLakeSeep(vent, 3);
+        for (long start : new long[]{590, 790, 1270}) {
+            double previous = 0;
+            for (int pulse = 0; pulse < 4; pulse++) {
+                long time = start + 2L * pulse;
+                assertEquals(.08 * (Noise.unit(vent.asLong() ^ time) - .5), open.offset(start, pulse));
+                double offset = ice.offset(start, pulse);
+                assertTrue(Math.abs(offset) <= .04);
+                if (pulse > 0) assertTrue(Math.abs(offset - previous) >= .05);
+                previous = offset;
+            }
+        }
+    }
+
     @Test void stableSitesThinWithSettingsAndNeverLeaveTheWater() {
         var places = new HashSet<BlockPos>();
         int bursts = 0, full = 0, reduced = 0;
