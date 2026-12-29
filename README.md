@@ -1,10 +1,14 @@
-# Cheesefries’ Biomes 0.6.146
+# Cheesefries’ Biomes 0.6.147
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
 [Install](#install) · [Build from source](#build-from-source) · [Full modpack](https://github.com/ryanhassell/cheesefries-planet/releases/latest)
 
 ## What’s new
+
+This build pairs the existing biomes with Core 0.14.146 and World Generator 0.15.147. Your current biome layout and world preset stay the same.
+
+## Earlier changes in r162
 
 Under intact ice in Bubble Lakes, look for a short trail of bubbles over natural vents. The trail stops below the ice. Minimal particles hide it. Breaking the ice still releases three small pops for the player who broke it.
 
@@ -206,9 +210,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.145 and World Generator 0.15.146. Choose a Planet preset in the World tab.
+Use Core 0.14.146 and World Generator 0.15.147. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.146.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.147.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -220,7 +224,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.145 · World Generator 0.15.146 · Biomes 0.6.146 · Mobs 0.62.146 · Weather & Effects 0.1.146
+Core 0.14.146 · World Generator 0.15.147 · Biomes 0.6.147 · Mobs 0.62.147 · Weather & Effects 0.1.147
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>
