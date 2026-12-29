@@ -1,10 +1,14 @@
-# Cheesefries’ Biomes 0.6.123
+# Cheesefries’ Biomes 0.6.124
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
 [Install](#install) · [Build from source](#build-from-source) · [Full modpack](https://github.com/ryanhassell/cheesefries-planet/releases/latest)
 
 ## What’s new
+
+Existing planets keep their terrain and biome rules in r140.
+
+## Earlier changes in r139
 
 On fresh Cheesefries planets, a steep bank can no longer hide an inland river from the biome lookup simply because the bank rises high above the water. Existing saves retain their previous biome rules, even in unexplored chunks.
 
@@ -118,9 +122,9 @@ You can feed bees the heather you shear in a Heather Moor. Use it to breed adult
 
 ## Install
 
-Use Core 0.14.123 and World Generator 0.15.123. Choose a Planet preset in the World tab.
+Use Core 0.14.124 and World Generator 0.15.124. Choose a Planet preset in the World tab.
 
-Place `cheesefries-biomes-0.6.123.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-biomes-0.6.124.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
@@ -132,7 +136,7 @@ Custom biome placement is for planet presets. Surface rivers use River or Frozen
 
 ## Matching versions for 26.4.1
 
-Core 0.14.123 · World Generator 0.15.123 · Biomes 0.6.123 · Mobs 0.62.123 · Weather & Effects 0.1.123
+Core 0.14.124 · World Generator 0.15.124 · Biomes 0.6.124 · Mobs 0.62.124 · Weather & Effects 0.1.124
 
 <details>
 <summary>Previous release notes and historical version requirements</summary>
